@@ -116,7 +116,7 @@ The current high-level layers are:
 - external services:
   - Google Maps SDK
   - Fused Location Provider
-  - OpenStreetMap tiles through Leaflet
+  - Google Maps JavaScript API
   - OpenWeather
 
 ## High-Level Block Diagram
@@ -127,12 +127,12 @@ flowchart TB
     Manager[Reserve Manager]
     Traveler[Traveler]
 
-    Web[Web App\nReact + Vite + Axios + Leaflet]
+    Web[Web App\nReact + Vite + Axios + Google Maps]
     Mobile[Android App\nMainActivity + controllers + services]
     Backend[Spring Boot Backend\nAuth / Admin / Events / Reserves / Public API]
     DB[(PostgreSQL)]
     Media[(Local Media Storage\nuploads/traveler-media)]
-    Maps[Map Providers\nLeaflet tiles + Google Maps SDK]
+    Maps[Map Providers\nGoogle Maps JavaScript API + Android SDK]
     Location[Device Location\nFused Location Provider]
     Weather[OpenWeather API]
 

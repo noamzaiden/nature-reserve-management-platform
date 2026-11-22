@@ -35,6 +35,8 @@ build/
 # Frontend
 node_modules/
 web-app/dist/
+web-app/.env
+web-app/.env.local
 
 # Local runtime artifacts
 *.log

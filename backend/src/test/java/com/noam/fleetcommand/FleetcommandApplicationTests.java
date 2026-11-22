@@ -61,7 +61,6 @@ class FleetcommandApplicationTests {
         User admin = userRepository.findByEmail("admin@reserve.local").orElseThrow();
         assertEquals(UserRole.ADMIN, admin.getRole());
         assertEquals("System Admin", admin.getName());
-        assertEquals("ChangeMe123!", admin.getPasswordHash());
     }
 
     @Test

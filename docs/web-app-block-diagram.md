@@ -27,10 +27,10 @@ flowchart TB
 
     BrowserState[Browser state<br/>localStorage token<br/>React state and derived summaries]
 
-    Integrations[Shared integrations<br/>Axios API calls<br/>React Leaflet maps and markers]
+    Integrations[Shared integrations<br/>Axios API calls<br/>Google Maps component]
 
     Backend[Spring Boot backend]
-    MapTiles[OpenStreetMap tile service]
+    MapTiles[Google Maps JavaScript API]
 
     Admin --> AppShell
     Manager --> AppShell
@@ -49,11 +49,11 @@ flowchart TB
 
 ## How To Read The Diagram
 
-- `main.jsx` is only the bootstrap layer. It mounts `App.jsx`, imports Leaflet CSS, and loads the shared stylesheet.
+- `main.jsx` is only the bootstrap layer. It mounts `App.jsx` and loads the shared stylesheet.
 - `App.jsx` is the top-level coordinator. It owns token storage, login and signup forms, admin dashboard data loading, and the role switch into the manager workspace.
 - `ManagerWorkspace.jsx` contains the manager-specific experience: reserve overview, reserve control center, request history, notifications, event updates, and POI tools.
 - Browser state is a mix of `localStorage` and large React state trees rather than a dedicated global store.
-- Axios and React Leaflet act as the two main integration boundaries.
+- Axios and `GoogleReserveMap` act as the two main integration boundaries.
 
 ## Main UI Flows
 
@@ -72,7 +72,7 @@ flowchart TB
 ### Manager Operations Flow
 
 - `ManagerWorkspace.jsx` receives reserves, events, POIs, POI types, and request data as props.
-- The control center combines forms, filters, notifications, and a Leaflet map for event and POI work.
+- The control center combines forms, filters, notifications, and a Google map for event and POI work.
 - Manager actions call `/api/reserves/*`, `/api/events/*`, and `/api/reserve-requests/*`.
 
 ## Notes

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
-import { divIcon } from 'leaflet'
-import { MapContainer, Marker, Popup, Rectangle, TileLayer } from 'react-leaflet'
+import GoogleReserveMap from './GoogleReserveMap'
 import ManagerWorkspace from './manager/ManagerWorkspace'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
@@ -17,12 +16,20 @@ const priorityStyle = (priority) => priority === 'HIGH'
     ? { badge: 'priority-medium' }
     : { badge: 'priority-low' }
 
-const adminPinIcon = (active, selected) => divIcon({
-  className: 'admin-pin-wrapper',
-  html: `<span class="admin-map-pin ${active ? 'admin-map-pin-active' : 'admin-map-pin-inactive'} ${selected ? 'admin-map-pin-selected' : ''}"></span>`,
-  iconSize: [24, 32],
-  iconAnchor: [12, 28]
-})
+const adminPin = (reserve, selected, popupLines, onClick) => {
+  const [lat, lng] = reserveCenter(reserve)
+  return {
+    id: reserve.id,
+    kind: 'pin',
+    lat,
+    lng,
+    color: reserve.active ? '#2e9d5b' : '#9aa19c',
+    selected,
+    title: reserve.displayName || reserve.name,
+    lines: popupLines,
+    onClick
+  }
+}
 
 const emptyLoginForm = { email: '', password: '' }
 const emptySignupForm = { name: '', email: '', password: '' }
@@ -569,10 +576,7 @@ export default function App() {
               ) : (
                 <div className="map-wrap map-wrap-full">
                   <div className="map-legend"><span><i className="legend-dot legend-dot-active" /> Active reserve</span><span><i className="legend-dot legend-dot-inactive" /> Inactive reserve</span></div>
-                  <MapContainer key={`admin-map-${adminSelectedReserveId ?? 'all'}`} center={adminReserveDetail ? reserveCenter(adminReserveDetail) : [31.5, 35.0]} zoom={8} scrollWheelZoom className="reserve-map reserve-map-focus">
-                    <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    {adminReserves.map((reserve) => <Marker key={reserve.id} position={reserveCenter(reserve)} icon={adminPinIcon(reserve.active, reserve.id === adminSelectedReserveId)} eventHandlers={{ click: () => openAdminReserve(reserve.id) }}><Popup><strong>{reserve.displayName || reserve.name}</strong><br />{reserve.active ? `Assigned to ${reserve.managerName}` : 'Inactive and unassigned'}</Popup></Marker>)}
-                  </MapContainer>
+                  <GoogleReserveMap key={`admin-map-${adminSelectedReserveId ?? 'all'}`} center={adminReserveDetail ? reserveCenter(adminReserveDetail) : [31.5, 35.0]} zoom={8} markers={adminReserves.map((reserve) => adminPin(reserve, reserve.id === adminSelectedReserveId, [reserve.active ? `Assigned to ${reserve.managerName}` : 'Inactive and unassigned'], () => openAdminReserve(reserve.id)))} className="reserve-map reserve-map-focus" />
                 </div>
               )}
             </section>
@@ -645,13 +649,7 @@ export default function App() {
                   </div>
                   {adminReserveDetailView === 'map' ? (
                     <div className="map-wrap map-wrap-full">
-                      <MapContainer key={`admin-detail-map-${adminReserveDetail.id}`} center={reserveCenter(adminReserveDetail)} zoom={10} scrollWheelZoom className="reserve-map reserve-map-focus">
-                        <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                        <Rectangle bounds={reserveBounds(adminReserveDetail)} pathOptions={{ color: adminReserveDetail.active ? '#1b7a46' : '#8e9a92', weight: 3, dashArray: '10 8', fillOpacity: 0.08 }} />
-                        <Marker position={reserveCenter(adminReserveDetail)} icon={adminPinIcon(adminReserveDetail.active, true)}>
-                          <Popup><strong>{adminReserveDetail.displayName || adminReserveDetail.name}</strong><br />{adminReserveDetail.region}</Popup>
-                        </Marker>
-                      </MapContainer>
+                      <GoogleReserveMap key={`admin-detail-map-${adminReserveDetail.id}`} center={reserveCenter(adminReserveDetail)} zoom={10} rectangle={{ bounds: reserveBounds(adminReserveDetail), color: adminReserveDetail.active ? '#1b7a46' : '#8e9a92', fillOpacity: 0.08 }} markers={[adminPin(adminReserveDetail, true, [adminReserveDetail.region])]} className="reserve-map reserve-map-focus" />
                     </div>
                   ) : (
                     <div className="admin-detail-copy">

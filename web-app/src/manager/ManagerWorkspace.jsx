@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { divIcon } from 'leaflet'
-import { CircleMarker, MapContainer, Marker, Popup, Rectangle, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import GoogleReserveMap from '../GoogleReserveMap'
 import confusedEmoji from '../../emoji-confused.png'
 
 const emptyRequestForm = { reserveName: '', message: '' }
@@ -27,40 +26,40 @@ const priorityStyle = (priority) => priority === 'HIGH'
   : priority === 'MEDIUM'
     ? { accent: '#d68910', fill: '#fde3a7', badge: 'priority-medium', markerRadius: 8 }
     : { accent: '#2471a3', fill: '#b9ddff', badge: 'priority-low', markerRadius: 7 }
-const poiPinIcon = (typeName) => divIcon({
-  className: 'poi-pin-wrapper',
-  html: `<span class="poi-map-pin"><span class="poi-map-pin-label">${(typeName || 'P').slice(0, 1).toUpperCase()}</span></span>`,
-  iconSize: [30, 30],
-  iconAnchor: [15, 26],
-  popupAnchor: [0, -20]
-})
+const hasCoordinates = (item) => typeof item.latitude === 'number' && typeof item.longitude === 'number'
 
-function FitToReserve({ reserve }) {
-  const map = useMap()
-  useEffect(() => {
-    if (reserve) {
-      const bounds = reserveBounds(reserve)
-      map.setMaxBounds(bounds)
-      map.fitBounds(bounds, { padding: [18, 18] })
-      map.setMinZoom(map.getBoundsZoom(bounds))
-    }
-  }, [map, reserve])
-  return null
-}
+function controlMapMarkers(pois, events, draftPoint) {
+  const poiMarkers = pois.filter(hasCoordinates).map((poi) => ({
+    id: `poi-${poi.id}`,
+    kind: 'pin',
+    lat: poi.latitude,
+    lng: poi.longitude,
+    color: '#2f7772',
+    label: (poi.typeName || 'P').slice(0, 1).toUpperCase(),
+    title: poi.name,
+    lines: [poi.typeName, poi.description || 'No description provided.']
+  }))
 
-function ReserveMapInteraction({ reserve, onMapClick }) {
-  useMapEvents({
-    click(event) {
-      if (!reserve) {
-        return
-      }
-
-      const { lat, lng } = event.latlng
-      onMapClick(lat, lng)
+  const eventMarkers = events.filter(hasCoordinates).map((event) => {
+    const style = priorityStyle(event.priority)
+    return {
+      id: `event-${event.id}`,
+      kind: 'circle',
+      lat: event.latitude,
+      lng: event.longitude,
+      radius: style.markerRadius,
+      color: style.accent,
+      fillColor: style.fill,
+      title: event.type,
+      lines: [`${event.priority} priority`, event.status, event.description || 'No description provided.']
     }
   })
 
-  return null
+  const markers = [...poiMarkers, ...eventMarkers]
+  if (draftPoint) {
+    markers.push({ id: 'draft', kind: 'circle', lat: draftPoint.latitude, lng: draftPoint.longitude, radius: 7, color: '#1d5f5b', fillColor: '#fff8ef' })
+  }
+  return markers
 }
 
 function PriorityBreakdown({ counts }) {
@@ -172,7 +171,7 @@ export default function ManagerWorkspace({
       totalActiveEvents: activeEvents.length,
       priorityCounts: activeEvents.reduce((counts, event) => ({ ...counts, [event.priority]: counts[event.priority] + 1 }), { HIGH: 0, MEDIUM: 0, LOW: 0 }),
       statusCounts: reserveEvents.reduce((counts, event) => ({ ...counts, [event.status]: (counts[event.status] || 0) + 1 }), { OPEN: 0, IN_PROGRESS: 0, CLOSED: 0 }),
-      travelerReports: activeEvents.filter((event) => event.origin === 'TRAVELER').length,
+      travelerReports: activeEvents.filter((event) => event.origin === 'TRAVELER_REPORT').length,
       publishedEvents: activeEvents.filter((event) => event.publishedToTravelers).length
     }
   }), [reserves, events])
@@ -193,10 +192,10 @@ export default function ManagerWorkspace({
       priority: request.status === 'REJECTED' ? 'HIGH' : request.status === 'APPROVED' ? 'LOW' : 'MEDIUM',
       createdAt: request.resolvedAt || request.createdAt
     }))
-    const eventItems = events.filter((event) => event.status !== 'CLOSED' || event.priority === 'HIGH' || event.origin === 'TRAVELER').map((event) => ({
+    const eventItems = events.filter((event) => event.status !== 'CLOSED' || event.priority === 'HIGH' || event.origin === 'TRAVELER_REPORT').map((event) => ({
       id: `event-${event.id}`,
       type: 'Event',
-      title: event.origin === 'TRAVELER' ? 'Traveler report needs review' : `${event.priority} priority event`,
+      title: event.origin === 'TRAVELER_REPORT' ? 'Traveler report needs review' : `${event.priority} priority event`,
       body: `${event.reserveName}: ${event.description || event.type}`,
       reserveId: event.reserveId,
       reserveName: event.reserveName,
@@ -507,7 +506,7 @@ export default function ManagerWorkspace({
             </article> : <>
               <article className="hero-panel">
                 <div><p className="eyebrow">Manager dashboard</p><h2>Welcome back, {profile?.name}</h2><p className="muted">Start here for a broad view across every reserve you manage before opening a focused control center.</p></div>
-                <div className="hero-stats"><div className="hero-stat"><span>{reserveSummaries.length}</span><small>Active reserves</small></div><div className="hero-stat"><span>{events.filter((event) => event.priority === 'HIGH' && event.status !== 'CLOSED').length}</span><small>High-priority events</small></div><div className="hero-stat"><span>{events.filter((event) => event.origin === 'TRAVELER' && event.status !== 'CLOSED').length}</span><small>Traveler reports</small></div></div>
+                <div className="hero-stats"><div className="hero-stat"><span>{reserveSummaries.length}</span><small>Active reserves</small></div><div className="hero-stat"><span>{events.filter((event) => event.priority === 'HIGH' && event.status !== 'CLOSED').length}</span><small>High-priority events</small></div><div className="hero-stat"><span>{events.filter((event) => event.origin === 'TRAVELER_REPORT' && event.status !== 'CLOSED').length}</span><small>Traveler reports</small></div></div>
               </article>
               <div className="metric-grid">
                 <article className="panel metric-card"><p className="eyebrow">Operations</p><strong>{events.filter((event) => event.status !== 'CLOSED').length}</strong><span>Active events across all reserves</span></article>
@@ -533,7 +532,7 @@ export default function ManagerWorkspace({
         <section className="manager-page stack">
           <article className="panel">
             <div className="panel-heading"><div><p className="eyebrow">Active reserves</p><h2>Operational reserve list</h2><p className="muted">Choose a reserve to move into its focused control center.</p></div><div className="view-toggle"><button type="button" className={reserveViewMode === 'cards' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setReserveViewMode('cards')}>Cards</button><button type="button" className={reserveViewMode === 'map' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setReserveViewMode('map')}>Map</button></div></div>
-            {reserveSummaries.length === 0 ? <p className="empty-state">No reserves are assigned to this account yet.</p> : reserveViewMode === 'cards' ? <div className="reserve-dashboard-grid">{reserveSummaries.map((reserve) => <article key={reserve.id} className={reserve.id === selectedReserveId ? 'reserve-dashboard-card reserve-dashboard-card-active' : 'reserve-dashboard-card'}><div className="overview-reserve-header"><div><strong>{reserve.displayName}</strong><span>{reserve.region}</span></div><button type="button" onClick={() => openReserveControlCenter(reserve.id)}>Open</button></div><div className="event-meta"><span>{reserve.totalActiveEvents} active events</span><span>{reserve.statusCounts.OPEN} open</span>{reserve.statusCounts.IN_PROGRESS ? <span>{reserve.statusCounts.IN_PROGRESS} in progress</span> : null}</div><PriorityBreakdown counts={reserve.priorityCounts} /></article>)}</div> : <div className="map-wrap map-wrap-tall"><MapContainer center={reserveSummaries[0] ? reserveCenter(reserveSummaries[0]) : [31.5, 35.0]} zoom={8} scrollWheelZoom className="reserve-map reserve-map-tall"><TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />{reserveSummaries.map((reserve) => <Rectangle key={reserve.id} bounds={reserveBounds(reserve)} pathOptions={{ color: reserve.id === selectedReserveId ? '#d14b27' : '#1d5f5b', weight: reserve.id === selectedReserveId ? 3 : 2, dashArray: '12 8', fillOpacity: 0 }} eventHandlers={{ click: () => openReserveControlCenter(reserve.id) }}><Popup><strong>{reserve.displayName}</strong><br />{reserve.region}<br />{reserve.totalActiveEvents} active events</Popup></Rectangle>)}</MapContainer></div>}
+            {reserveSummaries.length === 0 ? <p className="empty-state">No reserves are assigned to this account yet.</p> : reserveViewMode === 'cards' ? <div className="reserve-dashboard-grid">{reserveSummaries.map((reserve) => <article key={reserve.id} className={reserve.id === selectedReserveId ? 'reserve-dashboard-card reserve-dashboard-card-active' : 'reserve-dashboard-card'}><div className="overview-reserve-header"><div><strong>{reserve.displayName}</strong><span>{reserve.region}</span></div><button type="button" onClick={() => openReserveControlCenter(reserve.id)}>Open</button></div><div className="event-meta"><span>{reserve.totalActiveEvents} active events</span><span>{reserve.statusCounts.OPEN} open</span>{reserve.statusCounts.IN_PROGRESS ? <span>{reserve.statusCounts.IN_PROGRESS} in progress</span> : null}</div><PriorityBreakdown counts={reserve.priorityCounts} /></article>)}</div> : <div className="map-wrap map-wrap-tall"><GoogleReserveMap center={reserveSummaries[0] ? reserveCenter(reserveSummaries[0]) : [31.5, 35.0]} zoom={8} markers={reserveSummaries.map((reserve) => { const [lat, lng] = reserveCenter(reserve); return { id: reserve.id, kind: 'pin', lat, lng, color: reserve.id === selectedReserveId ? '#d14b27' : '#1d5f5b', selected: reserve.id === selectedReserveId, title: reserve.displayName, lines: [reserve.region, `${reserve.totalActiveEvents} active events`], onClick: () => openReserveControlCenter(reserve.id) } })} className="reserve-map reserve-map-tall" /></div>}
           </article>
         </section>
       ) : null}
@@ -582,25 +581,7 @@ export default function ManagerWorkspace({
                 <article className="panel reserve-map-stage">
                   <div className="panel-heading"><div><p className="eyebrow">Reserve map</p><h2>{selectedReserve.displayName} area only</h2><p className="muted">Pan and zoom stay constrained to this reserve boundary.</p></div><PriorityBreakdown counts={selectedReserve.priorityCounts} /></div>
                   <div className="map-wrap map-wrap-full">
-                    <MapContainer key={`control-${selectedReserve.id}-${controlFilters.status}-${controlFilters.priority}-${mapLocked ? 'locked' : 'free'}`} center={reserveCenter(selectedReserve)} zoom={12} scrollWheelZoom={!mapLocked} dragging={!mapLocked} doubleClickZoom={!mapLocked} touchZoom={!mapLocked} boxZoom={!mapLocked} keyboard={!mapLocked} className="reserve-map reserve-map-focus" maxBounds={reserveBounds(selectedReserve)} maxBoundsViscosity={1.0}>
-                      <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                      <FitToReserve reserve={selectedReserve} />
-                      <ReserveMapInteraction reserve={selectedReserve} onMapClick={handleReserveMapClick} />
-                      <Rectangle
-                        bounds={reserveBounds(selectedReserve)}
-                        pathOptions={{ color: '#d14b27', weight: 3, dashArray: '12 8', fillOpacity: mapCreateMode ? 0.08 : 0 }}
-                        eventHandlers={{
-                          click: (event) => {
-                            handleReserveMapClick(event.latlng.lat, event.latlng.lng)
-                          }
-                        }}
-                      >
-                        <Popup><strong>{selectedReserve.displayName}</strong><br />{selectedReserve.region}</Popup>
-                      </Rectangle>
-                      {mapDisplay.showPois ? selectedReservePois.filter((poi) => typeof poi.latitude === 'number' && typeof poi.longitude === 'number').map((poi) => <Marker key={`poi-${poi.id}`} position={[poi.latitude, poi.longitude]} icon={poiPinIcon(poi.typeName)}><Popup><strong>{poi.name}</strong><br />{poi.typeName}<br />{poi.description || 'No description provided.'}</Popup></Marker>) : null}
-                      {mapDisplay.showEvents ? filteredControlEvents.filter((event) => typeof event.latitude === 'number' && typeof event.longitude === 'number').map((event) => <CircleMarker key={event.id} center={[event.latitude, event.longitude]} radius={priorityStyle(event.priority).markerRadius} pathOptions={{ color: priorityStyle(event.priority).accent, fillColor: priorityStyle(event.priority).fill, fillOpacity: 0.92, weight: 2 }}><Popup><strong>{event.type}</strong><br />{event.priority} priority<br />{event.status}<br />{event.description || 'No description provided.'}</Popup></CircleMarker>) : null}
-                      {mapPopup ? <CircleMarker center={[mapPopup.latitude, mapPopup.longitude]} radius={7} pathOptions={{ color: '#1d5f5b', fillColor: '#fff8ef', fillOpacity: 1, weight: 3 }} /> : null}
-                    </MapContainer>
+                    <GoogleReserveMap key={`control-${selectedReserve.id}`} center={reserveCenter(selectedReserve)} zoom={12} fitBounds={reserveBounds(selectedReserve)} restrictToBounds locked={mapLocked} rectangle={{ bounds: reserveBounds(selectedReserve), color: '#d14b27', fillOpacity: mapCreateMode ? 0.08 : 0 }} markers={controlMapMarkers(mapDisplay.showPois ? selectedReservePois : [], mapDisplay.showEvents ? filteredControlEvents : [], mapPopup)} onMapClick={handleReserveMapClick} className="reserve-map reserve-map-focus" />
                     {mapPopup ? <div className="map-floating-card">{mapPopup.type === 'coordinates' ? <>
                         <p className="eyebrow">Coordinates</p>
                         <h3>Clicked point</h3>
