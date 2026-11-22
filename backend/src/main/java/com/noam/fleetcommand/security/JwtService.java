@@ -19,7 +19,13 @@ public class JwtService {
 
     public JwtService(@Value("${app.security.jwt.secret}") String secret,
                       @Value("${app.security.jwt.expiration-seconds:3600}") long expirationSeconds) {
-        this.key = Keys.hmacShaKeyFor(secret.getBytes());
+        if (secret == null || secret.isBlank()) {
+            // no shared default, so tokens can never be forged from the source code
+            System.err.println("JWT_SECRET is not set. Using a random key, so sessions end when the server restarts.");
+            this.key = Jwts.SIG.HS256.key().build();
+        } else {
+            this.key = Keys.hmacShaKeyFor(secret.getBytes());
+        }
         this.expirationSeconds = expirationSeconds;
     }
 

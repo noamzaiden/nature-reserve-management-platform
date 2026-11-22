@@ -35,9 +35,8 @@ public class AuthService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
-        boolean passwordValid = user.getPasswordHash() != null &&
-                (passwordEncoder.matches(request.getPassword(), user.getPasswordHash())
-                        || request.getPassword().equals(user.getPasswordHash()));
+        boolean passwordValid = user.getPasswordHash() != null
+                && passwordEncoder.matches(request.getPassword(), user.getPasswordHash());
 
         if (!passwordValid) {
             throw new InvalidCredentialsException("Invalid email or password");

@@ -115,7 +115,11 @@ Why `10.0.2.2`:
 Seeded administrator account:
 
 - Email: `admin@reserve.local`
-- Password: `ChangeMe123!`
+- Password: the value of `ADMIN_BOOTSTRAP_PASSWORD` (at least 12 characters)
+
+Set `ADMIN_BOOTSTRAP_PASSWORD` before the first backend start. It is hashed and saved once, and later changes to it are ignored.
+
+Set `JWT_SECRET` to a random value of at least 32 characters. Without it, the backend uses a temporary key and everyone is signed out on restart.
 
 Managers create their own accounts from the web sign-up screen.
 
