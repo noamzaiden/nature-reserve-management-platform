@@ -28,7 +28,7 @@ const priorityStyle = (priority) => priority === 'HIGH'
     : { accent: '#2471a3', fill: '#b9ddff', badge: 'priority-low', markerRadius: 7 }
 const hasCoordinates = (item) => typeof item.latitude === 'number' && typeof item.longitude === 'number'
 
-function controlMapMarkers(pois, events, draftPoint) {
+export function controlMapMarkers(pois, events, draftPoint) {
   const poiMarkers = pois.filter(hasCoordinates).map((poi) => ({
     id: `poi-${poi.id}`,
     kind: 'pin',

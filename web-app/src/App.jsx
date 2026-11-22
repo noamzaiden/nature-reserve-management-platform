@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
+import AdminReserveMap from './AdminReserveMap'
 import GoogleReserveMap from './GoogleReserveMap'
 import ManagerWorkspace from './manager/ManagerWorkspace'
 
@@ -59,7 +60,10 @@ export default function App() {
   const [adminReserveRequests, setAdminReserveRequests] = useState([])
   const [adminReserveDetail, setAdminReserveDetail] = useState(null)
   const [adminSelectedReserveId, setAdminSelectedReserveId] = useState(null)
+  const adminSelectedReserveRef = useRef(null)
   const [adminRequestAssignments, setAdminRequestAssignments] = useState({})
+  const [adminMapFilters, setAdminMapFilters] = useState({ status: 'ACTIVE', priority: '' })
+  const [adminReservePois, setAdminReservePois] = useState([])
   const [reserves, setReserves] = useState([])
   const [events, setEvents] = useState([])
   const [reservePoisByReserveId, setReservePoisByReserveId] = useState({})
@@ -152,12 +156,15 @@ export default function App() {
     setAdminUsers(usersResponse.data)
     setAdminReserveRequests(requestsResponse.data)
     setAdminReserves(reservesResponse.data)
-    setAdminSelectedReserveId((current) => reservesResponse.data.some((reserve) => reserve.id === current) ? current : reservesResponse.data[0]?.id ?? null)
   }
 
   async function loadAdminReserveDetail(activeToken, reserveId) {
     const response = await axios.get(`${API_BASE}/api/admin/reserves/${reserveId}`, authConfig(activeToken))
-    setAdminReserveDetail(response.data)
+
+    // ignore a slow response for a reserve that is no longer open
+    if (adminSelectedReserveRef.current === reserveId) {
+      setAdminReserveDetail(response.data)
+    }
   }
 
   useEffect(() => {
@@ -173,6 +180,8 @@ export default function App() {
       setAdminReserves([])
       setAdminReserveRequests([])
       setAdminReserveDetail(null)
+      setAdminSelectedReserveId(null)
+      adminSelectedReserveRef.current = null
       setAdminRequestAssignments({})
       return
     }
@@ -199,6 +208,40 @@ export default function App() {
         .catch((requestError) => setError(requestError.response?.data?.message || 'Failed to load reserve details.'))
     }
   }, [token, profile?.role, adminSelectedReserveId])
+
+  useEffect(() => {
+    if (!adminReserveDetail?.active) {
+      setAdminReservePois([])
+      return undefined
+    }
+
+    let isCurrent = true
+    axios.get(`${API_BASE}/api/public/reserves/${adminReserveDetail.id}/pois`)
+      .then((response) => {
+        if (isCurrent) {
+          setAdminReservePois(response.data)
+        }
+      })
+      .catch(() => {
+        if (isCurrent) {
+          setAdminReservePois([])
+          setError('Could not load points of interest for this reserve.')
+        }
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [adminReserveDetail?.id, adminReserveDetail?.active])
+
+  const filteredAdminEvents = useMemo(() => {
+    const reserveEvents = adminReserveDetail?.events || []
+    return reserveEvents.filter((event) => {
+      const matchesStatus = adminMapFilters.status === 'ACTIVE' ? event.status !== 'CLOSED' : !adminMapFilters.status || event.status === adminMapFilters.status
+      const matchesPriority = !adminMapFilters.priority || event.priority === adminMapFilters.priority
+      return matchesStatus && matchesPriority
+    })
+  }, [adminReserveDetail, adminMapFilters])
 
   useEffect(() => {
     if (profile?.role !== 'ADMIN' || adminReserves.length === 0 || adminReserveRequests.length === 0) {
@@ -517,8 +560,18 @@ export default function App() {
   }
 
   function openAdminReserve(reserveId) {
+    adminSelectedReserveRef.current = reserveId
+    setAdminMapFilters({ status: 'ACTIVE', priority: '' })
+    setAdminReserveDetail(null)
     setAdminSelectedReserveId(reserveId)
     setAdminPage('reserve-details')
+  }
+
+  function closeAdminReserve() {
+    adminSelectedReserveRef.current = null
+    setAdminSelectedReserveId(null)
+    setAdminReserveDetail(null)
+    setAdminPage('catalog')
   }
 
   return (
@@ -539,7 +592,7 @@ export default function App() {
       {notice ? <p className="status-note">{notice}</p> : null}
       {loading ? <p className="status-note">Loading the admin console...</p> : null}
       <nav className="manager-nav admin-nav">
-        <button type="button" className={adminPage === 'catalog' ? 'manager-nav-button manager-nav-button-active' : 'manager-nav-button'} onClick={() => setAdminPage('catalog')}>
+        <button type="button" className={adminPage === 'catalog' ? 'manager-nav-button manager-nav-button-active' : 'manager-nav-button'} onClick={closeAdminReserve}>
           <strong>Catalog</strong>
           <small>Reserves and request history</small>
         </button>
@@ -576,7 +629,7 @@ export default function App() {
               ) : (
                 <div className="map-wrap map-wrap-full">
                   <div className="map-legend"><span><i className="legend-dot legend-dot-active" /> Active reserve</span><span><i className="legend-dot legend-dot-inactive" /> Inactive reserve</span></div>
-                  <GoogleReserveMap key={`admin-map-${adminSelectedReserveId ?? 'all'}`} center={adminReserveDetail ? reserveCenter(adminReserveDetail) : [31.5, 35.0]} zoom={8} markers={adminReserves.map((reserve) => adminPin(reserve, reserve.id === adminSelectedReserveId, [reserve.active ? `Assigned to ${reserve.managerName}` : 'Inactive and unassigned'], () => openAdminReserve(reserve.id)))} className="reserve-map reserve-map-focus" />
+                  <GoogleReserveMap key={`admin-map-${adminSelectedReserveId ?? 'all'}`} center={adminReserveDetail ? reserveCenter(adminReserveDetail) : [31.5, 35.0]} zoom={8} fitBounds={adminReserveDetail ? reserveBounds(adminReserveDetail) : undefined} rectangle={adminReserveDetail ? { bounds: reserveBounds(adminReserveDetail), color: '#d14b27', fillOpacity: 0 } : undefined} markers={adminReserves.map((reserve) => adminPin(reserve, reserve.id === adminSelectedReserveId, [reserve.active ? `Assigned to ${reserve.managerName}` : 'Inactive and unassigned'], () => openAdminReserve(reserve.id)))} className="reserve-map reserve-map-focus" />
                 </div>
               )}
             </section>
@@ -648,9 +701,7 @@ export default function App() {
                     <span>Created at: {formatDate(adminReserveDetail.createdAt)}</span>
                   </div>
                   {adminReserveDetailView === 'map' ? (
-                    <div className="map-wrap map-wrap-full">
-                      <GoogleReserveMap key={`admin-detail-map-${adminReserveDetail.id}`} center={reserveCenter(adminReserveDetail)} zoom={10} rectangle={{ bounds: reserveBounds(adminReserveDetail), color: adminReserveDetail.active ? '#1b7a46' : '#8e9a92', fillOpacity: 0.08 }} markers={[adminPin(adminReserveDetail, true, [adminReserveDetail.region])]} className="reserve-map reserve-map-focus" />
-                    </div>
+                    <AdminReserveMap reserve={adminReserveDetail} center={reserveCenter(adminReserveDetail)} bounds={reserveBounds(adminReserveDetail)} pois={adminReservePois} events={filteredAdminEvents} filters={adminMapFilters} onFiltersChange={setAdminMapFilters} reserveMarker={adminPin(adminReserveDetail, true, [adminReserveDetail.region])} />
                   ) : (
                     <div className="admin-detail-copy">
                       <div className="event-meta">
@@ -674,8 +725,10 @@ export default function App() {
                 <p className="empty-state">This reserve is inactive, so its event log stays hidden until it is assigned to a manager.</p>
               ) : adminReserveDetail.events.length === 0 ? (
                 <p className="empty-state">This active reserve does not have any events yet.</p>
+              ) : filteredAdminEvents.length === 0 ? (
+                <p className="empty-state">No events match the current filters.</p>
               ) : (
-                <div className="event-list">{adminReserveDetail.events.map((event) => { const badge = priorityStyle(event.priority); return <article key={event.id} className="event-card"><div className="event-card-header"><div><strong>{event.type}</strong><span>{event.reserveName}</span></div><div className="event-chip-group"><span className={`priority-chip ${badge.badge}`}>{event.priority}</span><span className={`status-chip status-${event.status.toLowerCase()}`}>{event.status}</span></div></div><p>{event.description || 'No description provided.'}</p></article> })}</div>
+                <div className="event-list">{filteredAdminEvents.map((event) => { const badge = priorityStyle(event.priority); return <article key={event.id} className="event-card"><div className="event-card-header"><div><strong>{event.type}</strong><span>{event.reserveName}</span></div><div className="event-chip-group"><span className={`priority-chip ${badge.badge}`}>{event.priority}</span><span className={`status-chip status-${event.status.toLowerCase()}`}>{event.status}</span></div></div><p>{event.description || 'No description provided.'}</p></article> })}</div>
               )}
             </section>
           </article>

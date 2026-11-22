@@ -1615,6 +1615,15 @@ textarea,
   align-content: start;
 }
 
+.content-grid.admin-detail-layout {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.admin-detail-layout .event-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
 .google-map-message {
   display: grid;
   place-items: center;

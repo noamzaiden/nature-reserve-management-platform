@@ -8,6 +8,7 @@ A full-stack system for managing hazards and visitor information in Israeli natu
 
 **Administrator (web)**
 - Browse a catalog of 30 reserves in a table or on a map
+- Open a reserve on a focused map with event and POI layers and status and priority filters
 - Assign managers to reserves
 - Approve or reject manager requests
 
