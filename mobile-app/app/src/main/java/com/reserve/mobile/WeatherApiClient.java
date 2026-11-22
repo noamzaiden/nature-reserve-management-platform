@@ -29,8 +29,23 @@ public class WeatherApiClient {
         JSONObject response = readJson(buildWeatherUrl(latitude, longitude), "Weather request failed with status");
         return new WeatherCurrent(
                 readTemperature(response.optJSONObject("main")),
-                capitalizeWords(parseCondition(response.optJSONArray("weather")))
+                capitalizeWords(parseCondition(response.optJSONArray("weather"))),
+                readFeelsLike(response.optJSONObject("main")),
+                readWindSpeed(response.optJSONObject("wind")),
+                readSunset(response.optJSONObject("sys"))
         );
+    }
+
+    private double readFeelsLike(JSONObject mainObject) {
+        return mainObject == null ? Double.NaN : mainObject.optDouble("feels_like", Double.NaN);
+    }
+
+    private double readWindSpeed(JSONObject windObject) {
+        return windObject == null ? Double.NaN : windObject.optDouble("speed", Double.NaN);
+    }
+
+    private long readSunset(JSONObject sysObject) {
+        return sysObject == null ? 0L : sysObject.optLong("sunset", 0L);
     }
 
     public List<WeatherHourlyForecast> loadHourlyWeather(double latitude, double longitude, int maxItems) throws Exception {

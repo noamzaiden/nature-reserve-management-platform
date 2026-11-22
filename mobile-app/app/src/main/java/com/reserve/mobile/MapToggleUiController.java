@@ -8,12 +8,12 @@ import com.google.android.material.button.MaterialButton;
 
 final class MapToggleUiController {
 
-    private static final int TOGGLE_ACTIVE_FILL = Color.parseColor("#E3F0E2");
-    private static final int TOGGLE_INACTIVE_FILL = Color.parseColor("#F8FCF7");
-    private static final int TOGGLE_ACTIVE_STROKE = Color.parseColor("#5E8B67");
-    private static final int TOGGLE_INACTIVE_STROKE = Color.parseColor("#A4BCA8");
-    private static final int WEATHER_ICON_ACTIVE = Color.parseColor("#2F6E4A");
-    private static final int WEATHER_ICON_INACTIVE = Color.parseColor("#496D54");
+    private static final int TOGGLE_ACTIVE_FILL = Color.parseColor("#E5F1EA");
+    private static final int TOGGLE_INACTIVE_FILL = Color.parseColor("#FFFFFF");
+    private static final int TOGGLE_ACTIVE_STROKE = Color.parseColor("#0F3D2E");
+    private static final int TOGGLE_INACTIVE_STROKE = Color.parseColor("#C8D2CB");
+    private static final int WEATHER_ICON_ACTIVE = Color.parseColor("#17803D");
+    private static final int WEATHER_ICON_INACTIVE = Color.parseColor("#6F7F76");
 
     void updateLabels(
             MapController mapController,
@@ -39,9 +39,7 @@ final class MapToggleUiController {
     }
 
     private void updateWeatherToggleIcon(ImageButton button, boolean showWeather) {
-        button.setBackgroundResource(showWeather
-                ? R.drawable.bg_map_round_button_active
-                : R.drawable.bg_map_round_button_inactive);
+        button.setBackgroundResource(R.drawable.bg_icon_square);
         button.setImageTintList(ColorStateList.valueOf(showWeather ? WEATHER_ICON_ACTIVE : WEATHER_ICON_INACTIVE));
         button.setAlpha(showWeather ? 1f : 0.8f);
         button.setContentDescription(button.getContext().getString(showWeather

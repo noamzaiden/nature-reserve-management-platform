@@ -89,7 +89,7 @@ final class EventReportUiController {
     void updateReportLocationText(TextView reportLocationText, LatLng currentUserLatLng, Context context) {
         if (manualReportLatLng != null) {
             reportLocationText.setText(context.getString(
-                    R.string.report_location_ready,
+                    R.string.report_location_chosen,
                     manualReportLatLng.latitude,
                     manualReportLatLng.longitude
             ));
@@ -100,7 +100,7 @@ final class EventReportUiController {
             return;
         }
         reportLocationText.setText(context.getString(
-                R.string.report_location_ready,
+                R.string.report_location_current,
                 currentUserLatLng.latitude,
                 currentUserLatLng.longitude
         ));

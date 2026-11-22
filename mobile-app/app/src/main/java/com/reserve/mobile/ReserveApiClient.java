@@ -92,12 +92,15 @@ public class ReserveApiClient {
 
     private Event parseEvent(long reserveId, JSONObject event) {
         return new Event(
+                event.optLong("id", 0L),
                 reserveId,
                 event.optString("type", "OTHER"),
                 event.optString("priority", "LOW"),
                 event.optString("description", ""),
                 event.optDouble("latitude", Double.NaN),
-                event.optDouble("longitude", Double.NaN)
+                event.optDouble("longitude", Double.NaN),
+                event.optString("status", ""),
+                event.optString("createdAt", "")
         );
     }
 

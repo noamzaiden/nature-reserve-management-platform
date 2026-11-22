@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import AdminReserveMap from './AdminReserveMap'
 import GoogleReserveMap from './GoogleReserveMap'
+import { formatEventType } from './eventTypes'
 import ManagerWorkspace from './manager/ManagerWorkspace'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
@@ -728,7 +729,7 @@ export default function App() {
               ) : filteredAdminEvents.length === 0 ? (
                 <p className="empty-state">No events match the current filters.</p>
               ) : (
-                <div className="event-list">{filteredAdminEvents.map((event) => { const badge = priorityStyle(event.priority); return <article key={event.id} className="event-card"><div className="event-card-header"><div><strong>{event.type}</strong><span>{event.reserveName}</span></div><div className="event-chip-group"><span className={`priority-chip ${badge.badge}`}>{event.priority}</span><span className={`status-chip status-${event.status.toLowerCase()}`}>{event.status}</span></div></div><p>{event.description || 'No description provided.'}</p></article> })}</div>
+                <div className="event-list">{filteredAdminEvents.map((event) => { const badge = priorityStyle(event.priority); return <article key={event.id} className="event-card"><div className="event-card-header"><div><strong>{formatEventType(event.type)}</strong><span>{event.reserveName}</span></div><div className="event-chip-group"><span className={`priority-chip ${badge.badge}`}>{event.priority}</span><span className={`status-chip status-${event.status.toLowerCase()}`}>{event.status}</span></div></div><p>{event.description || 'No description provided.'}</p></article> })}</div>
               )}
             </section>
           </article>

@@ -1,24 +1,32 @@
 package com.reserve.mobile;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.PopupMenu;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.GridLayout;
 import android.widget.ImageButton;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
@@ -33,6 +41,8 @@ import com.google.android.gms.maps.OnMapReadyCallback;
 import com.google.android.gms.maps.SupportMapFragment;
 import com.google.android.gms.maps.model.CameraPosition;
 import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.LatLngBounds;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
@@ -40,15 +50,34 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class MainActivity extends AppCompatActivity implements OnMapReadyCallback, LocationController.Host {
+public class MainActivity extends AppCompatActivity implements OnMapReadyCallback, LocationController.Host, HomeScreenController.Host {
 
     private static final long HAZARD_POLL_INTERVAL_MS = 15000L;
     private static final long BACKEND_RETRY_INTERVAL_MS = 5000L;
+    private static final long SPLASH_DURATION_MS = 1400L;
+    private static final float POINT_FOCUS_ZOOM = 15.5f;
+    private static final int SCREEN_HOME = 0;
+    private static final int SCREEN_RESERVES = 1;
+    private static final int SCREEN_MAP = 2;
+    private static final int SCREEN_REPORT = 3;
+    private static final int SCREEN_ALERTS = 4;
+    private static final int NO_REPORT_TYPE = -1;
+    private static final String FILTER_ALL = "all";
+    private static final String FILTER_ALERTS = "alerts";
+    private static final String FILTER_ALERT_PREFIX = "alert:";
+    private static final String FILTER_LEVEL_PREFIX = "level:";
+    private static final String FILTER_PLACE_PREFIX = "place:";
+    private static final int COLOR_PINE = android.graphics.Color.parseColor("#0F3D2E");
+    private static final int COLOR_INK = android.graphics.Color.parseColor("#14231C");
+    private static final int COLOR_TYPE_SELECTED = android.graphics.Color.parseColor("#E5F1EA");
+    private static final int COLOR_TYPE_DEFAULT = android.graphics.Color.WHITE;
+    private static final int COLOR_TYPE_DEFAULT_STROKE = android.graphics.Color.parseColor("#D5DDD7");
+    private static final String STATE_SCREEN = "current_screen";
     private static final int COLOR_STATUS_CHECKING = android.graphics.Color.parseColor("#735A2E");
-    private static final int COLOR_STATUS_ONLINE = android.graphics.Color.parseColor("#2C7A57");
-    private static final int COLOR_STATUS_OFFLINE = android.graphics.Color.parseColor("#B4473A");
-    private static final int COLOR_MENU_DEFAULT = android.graphics.Color.parseColor("#466B51");
-    private static final int COLOR_MENU_ALERT = android.graphics.Color.parseColor("#B4473A");
+    private static final int COLOR_STATUS_ONLINE = android.graphics.Color.parseColor("#17803D");
+    private static final int COLOR_STATUS_OFFLINE = android.graphics.Color.parseColor("#C8281E");
+    private static final int COLOR_MENU_DEFAULT = android.graphics.Color.parseColor("#0F3D2E");
+    private static final int COLOR_MENU_ALERT = android.graphics.Color.parseColor("#C8281E");
     private static final String[] LOCATION_PERMISSIONS = {
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION
@@ -86,6 +115,20 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private View bottomSpacer;
     private View weatherOverlay;
     private View weatherHourlyPanel;
+    private View homeScreen;
+    private View reservesScreen;
+    private View mapScreen;
+    private View mapBanner;
+    private View splashScreen;
+    private TextView mapFocusText;
+    private ImageButton fitReserveButton;
+    private BottomNavigationView bottomNavigation;
+    private MaterialButton[] reportTypeButtons;
+    private View alertsScreen;
+    private View reportFab;
+    private View mapFilterScroller;
+    private View mapPickBanner;
+    private android.widget.LinearLayout mapFilterChips;
 
     // Activity result launchers
     private ActivityResultLauncher<String[]> mediaPickerLauncher;
@@ -111,10 +154,17 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private ReportMediaController reportMediaController;
     private ReportSubmissionController reportSubmissionController;
     private LocationController locationController;
+    private HomeScreenController homeController;
+    private Reserve mapFocusReserve;
+    private int currentScreen = SCREEN_HOME;
+    private int previousScreen = SCREEN_HOME;
+    private int selectedReportType = NO_REPORT_TYPE;
+    private String mapFilterKey = FILTER_ALL;
+    private boolean wasPickingLocation;
     private LatLng currentUserLatLng;
     private ReserveState currentReserveState = ReserveState.noLocation(0);
-    private boolean followUserCamera = true;
-    private boolean hasCenteredOnUser = false;
+    private boolean followUserCamera = false;
+    private boolean hasOpenedMap = false;
     private boolean showWeather = false;
     private boolean reserveRefreshInFlight = false;
     private boolean poiRefreshInFlight = false;
@@ -145,8 +195,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         @Override
         public void onReportSubmitted() {
             resetReportDraft();
-            reportUiController.setReportPanelVisible(false, reportPanel, bottomSpacer, reportToggleButton);
-            updateFloatingUiForReportPanel(false);
+            showScreen(SCREEN_HOME);
         }
 
         @Override
@@ -188,10 +237,13 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
 
         bindViews();
         reportMediaController = new ReportMediaController(this, selectedMediaText);
+        homeController = new HomeScreenController(this, this, weatherApiClient, executorService);
         configureTypeSpinner();
         configureMediaPicker();
         configureLocationPermissionLauncher();
         configureButtons();
+        configureNavigation();
+        configureSplash(savedInstanceState);
         boolean mapConfigured = configureMap();
         updateToggleLabels();
         updateServerStatus(null);
@@ -200,7 +252,15 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         statusText.setText(mapConfigured
                 ? R.string.status_loading_reserves
                 : R.string.status_map_unavailable);
+        renderHome();
+        showScreen(savedInstanceState == null ? SCREEN_HOME : savedInstanceState.getInt(STATE_SCREEN, SCREEN_HOME));
         loadReserves();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_SCREEN, currentScreen);
     }
 
     private void bindViews() {
@@ -235,6 +295,19 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         bottomSpacer = findViewById(R.id.bottom_spacer);
         weatherOverlay = findViewById(R.id.weather_overlay);
         weatherHourlyPanel = findViewById(R.id.weather_hourly_panel);
+        homeScreen = findViewById(R.id.home_screen);
+        reservesScreen = findViewById(R.id.reserves_screen);
+        mapScreen = findViewById(R.id.map_screen);
+        mapBanner = findViewById(R.id.map_banner);
+        splashScreen = findViewById(R.id.splash_screen);
+        mapFocusText = findViewById(R.id.map_focus_text);
+        fitReserveButton = findViewById(R.id.fit_reserve_button);
+        bottomNavigation = findViewById(R.id.bottom_navigation);
+        alertsScreen = findViewById(R.id.alerts_screen);
+        reportFab = findViewById(R.id.report_fab);
+        mapFilterScroller = findViewById(R.id.map_filter_scroller);
+        mapPickBanner = findViewById(R.id.map_pick_banner);
+        mapFilterChips = findViewById(R.id.map_filter_chips);
     }
 
     private void configureTypeSpinner() {
@@ -245,6 +318,54 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         );
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         reportTypeSpinner.setAdapter(adapter);
+
+        buildReportTypeGrid();
+    }
+
+    private void buildReportTypeGrid() {
+        GridLayout grid = findViewById(R.id.report_type_grid);
+        TravelerCatalog.AlertType[] types = TravelerCatalog.ALERT_TYPES;
+        reportTypeButtons = new MaterialButton[types.length];
+
+        for (int index = 0; index < types.length; index++) {
+            int typeIndex = index;
+            MaterialButton button = (MaterialButton) getLayoutInflater().inflate(R.layout.item_report_type, grid, false);
+            button.setText(types[index].labelRes);
+            button.setIconResource(types[index].iconRes);
+            button.setOnClickListener(view -> selectReportType(typeIndex));
+
+            GridLayout.LayoutParams params = new GridLayout.LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED),
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            );
+            params.width = 0;
+            params.setMargins(index % 2 == 0 ? 0 : dp(4), dp(4), index % 2 == 0 ? dp(4) : 0, dp(4));
+            button.setLayoutParams(params);
+            grid.addView(button);
+            reportTypeButtons[index] = button;
+        }
+        selectReportType(NO_REPORT_TYPE);
+    }
+
+    private void selectReportType(int typeIndex) {
+        selectedReportType = typeIndex;
+        if (typeIndex != NO_REPORT_TYPE) {
+            reportTypeSpinner.setSelection(typeIndex, false);
+        }
+        for (int index = 0; index < reportTypeButtons.length; index++) {
+            boolean isSelected = index == typeIndex;
+            int color = isSelected ? COLOR_PINE : COLOR_INK;
+            reportTypeButtons[index].setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    isSelected ? COLOR_TYPE_SELECTED : COLOR_TYPE_DEFAULT
+            ));
+            reportTypeButtons[index].setStrokeColor(android.content.res.ColorStateList.valueOf(
+                    isSelected ? COLOR_PINE : COLOR_TYPE_DEFAULT_STROKE
+            ));
+            reportTypeButtons[index].setStrokeWidth(dp(isSelected ? 2 : 1));
+            reportTypeButtons[index].setTextColor(color);
+            reportTypeButtons[index].setIconTint(android.content.res.ColorStateList.valueOf(color));
+            reportTypeButtons[index].setSelected(isSelected);
+        }
     }
 
     private void configureMediaPicker() {
@@ -280,14 +401,31 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         capturePhotoButton.setOnClickListener(view -> launchCameraCapture());
         submitReportButton.setOnClickListener(view -> submitTravelerReport());
         manualLocationButton.setOnClickListener(view -> startManualLocationSelection());
-        reportToggleButton.setOnClickListener(view -> toggleReportPanel());
-        menuButton.setOnClickListener(view -> drawerLayout.openDrawer(GravityCompat.START));
+        reportToggleButton.setOnClickListener(view -> openReportScreen());
+        findViewById(R.id.report_close_button).setOnClickListener(view -> closeReportScreen());
+        findViewById(R.id.map_pick_cancel).setOnClickListener(view -> cancelManualLocation());
+        fitReserveButton.setOnClickListener(view -> {
+            followUserCamera = false;
+            fitMapToContext();
+        });
+        menuButton.setOnClickListener(view -> drawerLayout.openDrawer(GravityCompat.END));
+        findViewById(R.id.drawer_layers_row).setOnClickListener(view -> showMapLayersMenu());
+        findViewById(R.id.drawer_north_row).setOnClickListener(view -> {
+            resetMapOrientation();
+            drawerLayout.closeDrawer(GravityCompat.END);
+        });
+        findViewById(R.id.drawer_weather_row).setOnClickListener(view -> {
+            toggleWeather();
+            drawerLayout.closeDrawer(GravityCompat.END);
+        });
         myLocationButton.setOnClickListener(view -> {
             followUserCamera = true;
             moveCameraToUser(true);
         });
-        northUpButton.setOnClickListener(view -> resetMapOrientation());
-        mapLayersButton.setOnClickListener(view -> showMapLayersMenu());
+        northUpButton.setOnClickListener(view -> {
+            resetMapOrientation();
+            drawerLayout.closeDrawer(GravityCompat.END);
+        });
         poiToggleButton.setOnClickListener(view -> {
             mapController.setShowPois(!mapController.isShowingPois());
             onMapLayerChanged(false);
@@ -296,11 +434,342 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
             mapController.setShowHazards(!mapController.isShowingHazards());
             onMapLayerChanged(true);
         });
-        weatherToggleButton.setOnClickListener(view -> toggleWeather());
         weatherExpandButton.setOnClickListener(view -> {
             weatherController.toggleExpanded();
             refreshWeather(false);
         });
+    }
+
+    private void configureNavigation() {
+        bottomNavigation.setOnItemSelectedListener(this::onBottomNavigationSelected);
+        bottomNavigation.setOnItemReselectedListener(item -> {
+            if (item.getItemId() == R.id.nav_map) {
+                fitMapToContext();
+            }
+        });
+        statusText.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+                statusText.setVisibility(text.length() == 0 ? View.GONE : View.VISIBLE);
+            }
+        });
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBackPressed(this);
+            }
+        });
+    }
+
+    private void handleBackPressed(OnBackPressedCallback callback) {
+        if (drawerLayout.isDrawerOpen(GravityCompat.END)) {
+            drawerLayout.closeDrawer(GravityCompat.END);
+            return;
+        }
+        if (reportUiController.isSelectingManualLocation()) {
+            cancelManualLocation();
+            return;
+        }
+        if (currentScreen == SCREEN_REPORT) {
+            closeReportScreen();
+            return;
+        }
+        if (currentScreen != SCREEN_HOME) {
+            showScreen(SCREEN_HOME);
+            return;
+        }
+        callback.setEnabled(false);
+        getOnBackPressedDispatcher().onBackPressed();
+        callback.setEnabled(true);
+    }
+
+    private boolean onBottomNavigationSelected(MenuItem item) {
+        int itemId = item.getItemId();
+        if (itemId == R.id.nav_home) {
+            showScreen(SCREEN_HOME);
+        } else if (itemId == R.id.nav_alerts) {
+            showScreen(SCREEN_ALERTS);
+        } else if (itemId == R.id.nav_reserves) {
+            showScreen(SCREEN_RESERVES);
+        } else if (itemId == R.id.nav_map) {
+            openMapScreen();
+        }
+        return true;
+    }
+
+    private void configureSplash(Bundle savedInstanceState) {
+        getWindow().setBackgroundDrawableResource(android.R.color.white);
+        if (savedInstanceState != null) {
+            splashScreen.setVisibility(View.GONE);
+            return;
+        }
+        splashScreen.postDelayed(() -> splashScreen.animate()
+                .alpha(0f)
+                .setDuration(280L)
+                .withEndAction(() -> splashScreen.setVisibility(View.GONE))
+                .start(), SPLASH_DURATION_MS);
+    }
+
+    private void closeReportScreen() {
+        showScreen(previousScreen == SCREEN_REPORT ? SCREEN_HOME : previousScreen);
+    }
+
+    private void cancelManualLocation() {
+        reportUiController.clearManualLocation(manualLocationButton, reportLocationText, currentUserLatLng, this);
+        refreshMapContent();
+        showScreen(SCREEN_REPORT);
+    }
+
+    private void showScreen(int screen) {
+        if (screen == SCREEN_REPORT && currentScreen != SCREEN_REPORT && !reportUiController.isSelectingManualLocation()
+                && currentScreen != SCREEN_MAP) {
+            previousScreen = currentScreen;
+        } else if (screen == SCREEN_REPORT && currentScreen == SCREEN_MAP && !wasPickingLocation) {
+            previousScreen = SCREEN_MAP;
+        }
+        wasPickingLocation = false;
+        currentScreen = screen;
+        homeScreen.setVisibility(screen == SCREEN_HOME ? View.VISIBLE : View.GONE);
+        reservesScreen.setVisibility(screen == SCREEN_RESERVES ? View.VISIBLE : View.GONE);
+        alertsScreen.setVisibility(screen == SCREEN_ALERTS ? View.VISIBLE : View.GONE);
+        reportFab.setVisibility(screen == SCREEN_HOME || screen == SCREEN_ALERTS ? View.VISIBLE : View.GONE);
+        bottomNavigation.setVisibility(screen == SCREEN_REPORT ? View.GONE : View.VISIBLE);
+        boolean isPicking = screen == SCREEN_MAP && reportUiController.isSelectingManualLocation();
+        mapPickBanner.setVisibility(isPicking ? View.VISIBLE : View.GONE);
+        mapFilterScroller.setVisibility(isPicking ? View.GONE : View.VISIBLE);
+        mapBanner.setVisibility(isPicking ? View.GONE : View.VISIBLE);
+        if (screen == SCREEN_RESERVES) {
+            findViewById(R.id.reserves_scroll).scrollTo(0, 0);
+        }
+
+        // the map stays laid out so it is ready when opened
+        mapScreen.setVisibility(screen == SCREEN_MAP ? View.VISIBLE : View.INVISIBLE);
+        reportUiController.setReportPanelVisible(screen == SCREEN_REPORT, reportPanel, bottomSpacer, reportToggleButton);
+        drawerLayout.closeDrawer(GravityCompat.END);
+        drawerLayout.setDrawerLockMode(screen == SCREEN_MAP
+                ? DrawerLayout.LOCK_MODE_UNLOCKED
+                : DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+
+        int navigationItem = R.id.nav_home;
+        if (screen == SCREEN_RESERVES) {
+            navigationItem = R.id.nav_reserves;
+        } else if (screen == SCREEN_MAP) {
+            navigationItem = R.id.nav_map;
+        } else if (screen == SCREEN_ALERTS) {
+            navigationItem = R.id.nav_alerts;
+        }
+        bottomNavigation.getMenu().findItem(navigationItem).setChecked(true);
+
+        if (screen == SCREEN_MAP && !hasOpenedMap) {
+            hasOpenedMap = true;
+            fitMapWhenReady();
+        }
+        refreshWeather(false);
+    }
+
+    private void fitMapWhenReady() {
+        mapScreen.post(this::fitMapToContext);
+    }
+
+    private void fitMapToContext() {
+        if (googleMap == null || mapScreen.getWidth() == 0) {
+            return;
+        }
+
+        Reserve reserve = getHighlightedReserve();
+        boolean viewingOtherReserve = mapFocusReserve != null && !isActiveReserve(mapFocusReserve);
+        if (reserve == null) {
+            reserve = GeoUtils.nearestReserve(currentUserLatLng, reserves);
+        }
+        if (reserve == null || reserve.getAreaBounds() == null) {
+            if (currentUserLatLng != null) {
+                moveCameraToUser(true);
+            }
+            return;
+        }
+
+        AreaBounds area = reserve.getAreaBounds();
+        LatLngBounds.Builder builder = new LatLngBounds.Builder()
+                .include(new LatLng(area.getMinLatitude(), area.getMinLongitude()))
+                .include(new LatLng(area.getMaxLatitude(), area.getMaxLongitude()));
+        if (currentUserLatLng != null && !viewingOtherReserve) {
+            builder.include(currentUserLatLng);
+        }
+
+        applyMapPadding();
+        googleMap.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), dp(18)));
+    }
+
+    private void applyMapPadding() {
+        int bottom = mapBanner.getVisibility() == View.VISIBLE ? mapScreen.getHeight() - mapBanner.getTop() : dp(12);
+        googleMap.setPadding(dp(10), dp(58), dp(68), bottom);
+    }
+
+    private Reserve getHighlightedReserve() {
+        return mapFocusReserve != null ? mapFocusReserve : currentReserveState.getActiveReserve();
+    }
+
+    private boolean isActiveReserve(Reserve reserve) {
+        Reserve activeReserve = currentReserveState.getActiveReserve();
+        return activeReserve != null && activeReserve.getId() == reserve.getId();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void renderHome() {
+        homeController.render(currentUserLatLng, currentReserveState, reserves, allHazards, allPois, hasLocationPermission());
+    }
+
+    private void updateMapFocusText() {
+        Reserve reserve = getHighlightedReserve();
+        mapFocusText.setVisibility(reserve == null ? View.GONE : View.VISIBLE);
+
+        // the reserve title already says where the user is
+        locationHintText.setVisibility(reserve != null && isActiveReserve(reserve) ? View.GONE : View.VISIBLE);
+        if (reserve != null && !isActiveReserve(reserve)) {
+            showFocusedReserveDetails(reserve);
+        }
+        if (reserve != null) {
+            mapFocusText.setText(getString(R.string.map_viewing_reserve, reserve.getDisplayName()));
+        }
+    }
+
+    // the banner describes the reserve being viewed, not the one the user is in
+    private void showFocusedReserveDetails(Reserve reserve) {
+        int hazardCount = 0;
+        boolean hasFire = false;
+        for (Event hazard : allHazards) {
+            if (hazard.hasCoordinates() && hazard.getReserveId() == reserve.getId()) {
+                hazardCount++;
+                hasFire = hasFire || hazard.isFire();
+            }
+        }
+
+        if (currentUserLatLng != null && reserve.getAreaBounds() != null) {
+            locationHintText.setText(getString(
+                    R.string.map_focus_distance,
+                    GeoUtils.formatDistance(GeoUtils.distanceToArea(currentUserLatLng, reserve.getAreaBounds()))
+            ));
+        } else {
+            locationHintText.setText(R.string.map_focus_no_location);
+        }
+        reserveAlertText.setVisibility(hasFire ? View.VISIBLE : View.GONE);
+        hazardCountText.setText(hazardCount == 0
+                ? getString(R.string.no_hazards_inside)
+                : getResources().getQuantityString(R.plurals.hazard_count_inside, hazardCount, hazardCount));
+    }
+
+    // Home screen actions
+    @Override
+    public void openMapScreen() {
+        mapFilterKey = FILTER_ALL;
+        openMapKeepingFilter();
+    }
+
+    private void openMapKeepingFilter() {
+        mapFocusReserve = null;
+        followUserCamera = false;
+        updateReserveState();
+        showScreen(SCREEN_MAP);
+        fitMapWhenReady();
+    }
+
+    @Override
+    public void openReportScreen() {
+        showScreen(SCREEN_REPORT);
+        if (!currentReserveState.hasActiveReserve()) {
+            showShortToast(R.string.report_pick_location);
+        }
+    }
+
+    @Override
+    public void openAlertsScreen() {
+        showScreen(SCREEN_ALERTS);
+    }
+
+    @Override
+    public void openMapWithFilter(String filterKey) {
+        mapFilterKey = filterKey;
+        openMapKeepingFilter();
+    }
+
+    @Override
+    public void showPointOnMap(LatLng latLng) {
+        followUserCamera = false;
+        showScreen(SCREEN_MAP);
+        if (googleMap != null) {
+            mapScreen.post(() -> {
+                applyMapPadding();
+                googleMap.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, POINT_FOCUS_ZOOM));
+            });
+        }
+    }
+
+    @Override
+    public void showReserveOnMap(Reserve reserve) {
+        mapFocusReserve = reserve;
+        followUserCamera = false;
+        updateReserveState();
+        showScreen(SCREEN_MAP);
+        fitMapWhenReady();
+    }
+
+    @Override
+    public void openDirections(LatLng latLng) {
+        Uri uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination="
+                + latLng.latitude + "," + latLng.longitude);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (ActivityNotFoundException exception) {
+            showShortToast(R.string.directions_unavailable);
+        }
+    }
+
+    @Override
+    public void requestLocationAccess() {
+        startLocationTracking();
+    }
+
+    @Override
+    public void refreshData() {
+        if (reserves.isEmpty()) {
+            loadReserves();
+            return;
+        }
+        loadPublishedHazards();
+        loadReservePois();
+    }
+
+    @Override
+    public void showEmergencyNumbers() {
+        String[] labels = {
+                getString(R.string.emergency_police),
+                getString(R.string.emergency_ambulance),
+                getString(R.string.emergency_fire)
+        };
+        String[] numbers = {"100", "101", "102"};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.emergency_title)
+                .setItems(labels, (dialog, which) -> openDialer(numbers[which]))
+                .show();
+    }
+
+    private void openDialer(String number) {
+        try {
+            startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number)));
+        } catch (ActivityNotFoundException exception) {
+            Toast.makeText(this, number, Toast.LENGTH_LONG).show();
+        }
     }
 
     private boolean configureMap() {
@@ -327,7 +796,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     @Override
     public void onMapReady(@NonNull GoogleMap map) {
         googleMap = map;
-        googleMap.getUiSettings().setMapToolbarEnabled(true);
+        googleMap.getUiSettings().setMapToolbarEnabled(false);
         googleMap.getUiSettings().setMyLocationButtonEnabled(false);
         googleMap.getUiSettings().setCompassEnabled(false);
         googleMap.getUiSettings().setIndoorLevelPickerEnabled(true);
@@ -336,26 +805,27 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
                 followUserCamera = false;
             }
         });
-        googleMap.setOnCameraIdleListener(() -> {
-            if (mapController.shouldRefreshAfterCameraIdle()) {
-                refreshMapContent();
-            }
-        });
         googleMap.setOnMapClickListener(this::handleMapClickForManualLocation);
+        googleMap.setOnMarkerClickListener(this::handleMarkerClick);
         mapController.attachMap(map);
         refreshMapContent();
         startLocationTracking();
+        if (currentScreen == SCREEN_MAP) {
+            fitMapWhenReady();
+        }
     }
 
     @Override
     public void onInitialLocationAvailable(LatLng latLng) {
-        applyCurrentLocation(latLng, true, false);
+        applyCurrentLocation(latLng, false, false);
+        if (currentScreen == SCREEN_MAP) {
+            fitMapWhenReady();
+        }
     }
 
     @Override
     public void onLiveLocationAvailable(LatLng latLng) {
-        boolean shouldCenterCamera = followUserCamera || !hasCenteredOnUser;
-        applyCurrentLocation(latLng, shouldCenterCamera, hasCenteredOnUser);
+        applyCurrentLocation(latLng, followUserCamera, true);
     }
 
     @Override
@@ -434,34 +904,29 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         }
     }
 
-    private void toggleReportPanel() {
-        boolean reportPanelVisible = reportUiController.toggleReportPanel(reportPanel, bottomSpacer, reportToggleButton);
-        updateFloatingUiForReportPanel(reportPanelVisible);
-        if (reportPanelVisible && !currentReserveState.hasActiveReserve()) {
-            showShortToast(R.string.report_pick_location);
-        }
-    }
-
-    private void updateFloatingUiForReportPanel(boolean reportPanelVisible) {
-        int visibility = reportPanelVisible ? View.GONE : View.VISIBLE;
-        menuButton.setVisibility(visibility);
-        mapLayersButton.setVisibility(visibility);
-        myLocationButton.setVisibility(visibility);
-        northUpButton.setVisibility(visibility);
-        weatherToggleButton.setVisibility(visibility);
-
-        if (reportPanelVisible) {
-            drawerLayout.closeDrawer(GravityCompat.START);
-            weatherOverlay.setVisibility(View.GONE);
-            return;
-        }
-
-        refreshWeather(false);
-    }
-
     private void startManualLocationSelection() {
         reportUiController.startManualLocationSelection(manualLocationButton);
+        wasPickingLocation = true;
+        showScreen(SCREEN_MAP);
+        fitMapWhenReady();
         showShortToast(R.string.report_manual_location_hint);
+    }
+
+    private boolean handleMarkerClick(com.google.android.gms.maps.model.Marker marker) {
+        if (reportUiController.isSelectingManualLocation()) {
+            handleMapClickForManualLocation(marker.getPosition());
+            return true;
+        }
+        Object tag = marker.getTag();
+        if (tag instanceof Event) {
+            homeController.showAlertDetails((Event) tag);
+            return true;
+        }
+        if (tag instanceof Poi) {
+            homeController.showPlaceDetails((Poi) tag);
+            return true;
+        }
+        return false;
     }
 
     private void handleMapClickForManualLocation(LatLng latLng) {
@@ -477,6 +942,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
                 this
         );
         showShortToast(R.string.report_manual_location_saved);
+        wasPickingLocation = true;
+        showScreen(SCREEN_REPORT);
     }
 
     private void toggleWeather() {
@@ -486,8 +953,150 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void refreshMapContent() {
-        mapController.refresh(reserves, allPois, allHazards, currentReserveState.getActiveReserve(), hasLocationPermission());
+        Reserve focusReserve = getHighlightedReserve();
+        if (focusReserve == null) {
+            focusReserve = GeoUtils.nearestReserve(currentUserLatLng, reserves);
+        }
+        mapController.refresh(reserves, visibleMapPlaces(focusReserve), visibleMapAlerts(), focusReserve, hasLocationPermission());
+        renderMapFilters(focusReserve);
         reportUiController.restoreManualLocationMarker(googleMap, this);
+    }
+
+    // places stay within the reserve in view, so the map is never crowded
+    private List<Poi> visibleMapPlaces(Reserve focusReserve) {
+        List<Poi> result = new ArrayList<>();
+        boolean showsPlaces = FILTER_ALL.equals(mapFilterKey) || mapFilterKey.startsWith(FILTER_PLACE_PREFIX);
+        if (!showsPlaces) {
+            return result;
+        }
+
+        String placeKey = mapFilterKey.startsWith(FILTER_PLACE_PREFIX)
+                ? mapFilterKey.substring(FILTER_PLACE_PREFIX.length())
+                : "";
+        for (Poi poi : allPois) {
+            boolean inReserve = focusReserve != null && poi.getReserveId() == focusReserve.getId();
+            if (inReserve && (placeKey.isEmpty() || placeKey.equals(placeFilterValue(poi)))) {
+                result.add(poi);
+            }
+        }
+        return result;
+    }
+
+    private String placeFilterValue(Poi poi) {
+        String key = TravelerCatalog.essentialKey(poi.getType());
+        return key.isEmpty() ? poi.getType() : key;
+    }
+
+    private List<Event> visibleMapAlerts() {
+        List<Event> result = new ArrayList<>();
+        if (mapFilterKey.startsWith(FILTER_PLACE_PREFIX)) {
+            return result;
+        }
+        for (Event hazard : allHazards) {
+            if (matchesMapFilter(hazard)) {
+                result.add(hazard);
+            }
+        }
+        return result;
+    }
+
+    private boolean matchesMapFilter(Event hazard) {
+        if (mapFilterKey.startsWith(FILTER_ALERT_PREFIX)) {
+            return mapFilterKey.substring(FILTER_ALERT_PREFIX.length())
+                    .equals(TravelerCatalog.alertType(hazard.getType()).code);
+        }
+        if (mapFilterKey.startsWith(FILTER_LEVEL_PREFIX)) {
+            return mapFilterKey.substring(FILTER_LEVEL_PREFIX.length()).equalsIgnoreCase(hazard.getPriority());
+        }
+        return true;
+    }
+
+    private void renderMapFilters(Reserve focusReserve) {
+        mapFilterChips.removeAllViews();
+        addMapFilterChip(FILTER_ALL, getString(R.string.map_filter_all), 0);
+        addMapFilterChip(FILTER_ALERTS, getString(R.string.map_filter_alerts), R.drawable.ic_bell);
+
+        for (TravelerCatalog.AlertType type : TravelerCatalog.ALERT_TYPES) {
+            String key = FILTER_ALERT_PREFIX + type.code;
+            if (key.equals(mapFilterKey) || hasAlertOfType(type)) {
+                addMapFilterChip(key, getString(type.labelRes), type.iconRes);
+            }
+        }
+        if (mapFilterKey.startsWith(FILTER_LEVEL_PREFIX)) {
+            String level = mapFilterKey.substring(FILTER_LEVEL_PREFIX.length());
+            addMapFilterChip(mapFilterKey, getString(TravelerCatalog.levelLabel(level)), R.drawable.ic_bell);
+        }
+        for (TravelerCatalog.Essential essential : TravelerCatalog.ESSENTIALS) {
+            if (hasPlaceOfKind(focusReserve, essential.key)) {
+                addMapFilterChip(FILTER_PLACE_PREFIX + essential.key, getString(essential.labelRes), essential.iconRes);
+            }
+        }
+        scrollToSelectedMapFilter();
+    }
+
+    private void scrollToSelectedMapFilter() {
+        mapFilterChips.post(() -> {
+            for (int index = 0; index < mapFilterChips.getChildCount(); index++) {
+                View chip = mapFilterChips.getChildAt(index);
+                if (chip.isSelected()) {
+                    mapFilterScroller.scrollTo(Math.max(0, chip.getLeft() - dp(12)), 0);
+                    return;
+                }
+            }
+        });
+    }
+
+    private boolean hasAlertOfType(TravelerCatalog.AlertType type) {
+        for (Event hazard : allHazards) {
+            if (TravelerCatalog.alertType(hazard.getType()) == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasPlaceOfKind(Reserve reserve, String key) {
+        if (reserve == null) {
+            return false;
+        }
+        for (Poi poi : allPois) {
+            if (poi.getReserveId() == reserve.getId() && key.equals(TravelerCatalog.essentialKey(poi.getType()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void addMapFilterChip(String key, String label, int iconRes) {
+        boolean isSelected = key.equals(mapFilterKey);
+        com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(this);
+        chip.setText(label);
+        chip.setSelected(isSelected);
+        chip.setEnsureMinTouchTargetSize(false);
+        chip.setChipMinHeight(dp(38));
+        chip.setChipCornerRadius(dp(10));
+        chip.setTextSize(14f);
+        chip.setElevation(dp(2));
+        chip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(isSelected ? COLOR_PINE : android.graphics.Color.WHITE));
+        chip.setTextColor(isSelected ? android.graphics.Color.WHITE : COLOR_INK);
+        if (iconRes != 0) {
+            chip.setChipIconResource(iconRes);
+            chip.setChipIconVisible(true);
+            chip.setChipIconSize(dp(16));
+            chip.setChipIconTint(android.content.res.ColorStateList.valueOf(isSelected ? android.graphics.Color.WHITE : COLOR_PINE));
+        }
+        chip.setOnClickListener(view -> {
+            mapFilterKey = key;
+            refreshMapContent();
+        });
+
+        android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        params.setMarginEnd(dp(8));
+        chip.setLayoutParams(params);
+        mapFilterChips.addView(chip);
     }
 
     private void onMapLayerChanged(boolean updateReserveState) {
@@ -503,8 +1112,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         updateServerStatus(true);
         reserves.clear();
         reserves.addAll(loadedReserves);
-        ArrayAdapter<Reserve> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, reserves);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<Reserve> adapter = new ArrayAdapter<>(this, R.layout.item_spinner, reserves);
+        adapter.setDropDownViewResource(R.layout.item_spinner);
         reserveSpinner.setAdapter(adapter);
         refreshMapContent();
         updateReserveState();
@@ -519,6 +1128,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         allPois.clear();
         allPois.addAll(loadedPois);
         refreshMapContent();
+        renderHome();
     }
 
     private void onHazardsLoaded(List<Event> loadedHazards) {
@@ -547,6 +1157,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         currentReserveState = reserveStateResolver.resolve(currentUserLatLng, reserves, allHazards);
         boolean showHazards = mapController.isShowingHazards();
         updateCurrentReserveAlert();
+        renderHome();
 
         if (currentReserveState.isNoLocation()) {
             renderNoLocationState(showHazards);
@@ -585,6 +1196,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void finalizeReserveStateRefresh() {
+        updateMapFocusText();
         updateReportLocationText();
         refreshMapContent();
         refreshWeather(false);
@@ -593,14 +1205,14 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private void updateCurrentReserveAlert() {
         if (currentReserveState.hasActiveReserveFireHazard()) {
             reserveAlertText.setVisibility(View.VISIBLE);
-            menuButton.setBackgroundResource(R.drawable.bg_map_round_button_alert);
+            menuButton.setBackgroundResource(R.drawable.bg_map_control);
             menuButton.setColorFilter(COLOR_MENU_ALERT);
             menuButton.setContentDescription(getString(R.string.open_menu_fire_alert));
             return;
         }
 
         reserveAlertText.setVisibility(View.GONE);
-        menuButton.setBackgroundResource(R.drawable.bg_map_round_button);
+        menuButton.setBackgroundResource(R.drawable.bg_map_control);
         menuButton.setColorFilter(COLOR_MENU_DEFAULT);
         menuButton.setContentDescription(getString(R.string.open_menu));
     }
@@ -653,7 +1265,6 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
             showShortToast(R.string.location_unavailable);
             return;
         }
-        hasCenteredOnUser = true;
         CameraPosition position = new CameraPosition.Builder()
                 .target(currentUserLatLng)
                 .zoom(Math.max(googleMap.getCameraPosition().zoom, 14f))
@@ -731,6 +1342,10 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void submitTravelerReport() {
+        if (selectedReportType == NO_REPORT_TYPE) {
+            showShortToast(R.string.report_requires_type);
+            return;
+        }
         Object selectedType = reportTypeSpinner.getSelectedItem();
         reportSubmissionController.submitReport(
                 getSelectedReserve(),
@@ -747,6 +1362,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private void resetReportDraft() {
         reporterNameInput.setText("");
         reportDescriptionInput.setText("");
+        selectReportType(NO_REPORT_TYPE);
         reportMediaController.clearSelectedMedia();
         reportUiController.clearManualLocation(manualLocationButton, reportLocationText, currentUserLatLng, this);
     }
@@ -777,6 +1393,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void updateServerStatus(Boolean online) {
+        homeController.setServerOnline(online);
         if (online == null) {
             serverStatusText.setText(R.string.server_status_checking);
             serverStatusText.setTextColor(COLOR_STATUS_CHECKING);
@@ -798,7 +1415,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
 
     private void refreshWeather(boolean forceRefresh) {
         weatherController.refreshWeather(
-                showWeather && !reportUiController.isReportPanelVisible(),
+                showWeather && currentScreen == SCREEN_MAP,
                 forceRefresh,
                 currentUserLatLng,
                 weatherOverlay,

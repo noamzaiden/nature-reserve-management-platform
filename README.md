@@ -19,9 +19,12 @@ A full-stack system for managing hazards and visitor information in Israeli natu
 - Manage points of interest such as entrances, viewpoints, and water points
 
 **Traveler (Android)**
-- See the current reserve, published hazards, and points of interest on a map
-- Check local weather
-- Report a hazard with a location, photo, or video
+- See a personal overview based on current location, with no setup
+- View nearby alerts with distance, direction, and time since reported
+- Filter alerts by area, type, and risk level in the list and on the map
+- Find the nearest water, restrooms, first aid, exits, and parking
+- Check the weather, sunset time, and next hours
+- Report 10 types of problems with a location, photo, or video
 
 ## Screenshots
 
@@ -41,9 +44,9 @@ A full-stack system for managing hazards and visitor information in Israeli natu
 
 ### Android app
 
-| Hazards on the map | Weather | Report a hazard |
-| --- | --- | --- |
-| <img src="docs/images/mobile-map.png" width="240" alt="Hazards on the map"> | <img src="docs/images/mobile-weather.png" width="240" alt="Weather"> | <img src="docs/images/mobile-report.png" width="240" alt="Report a hazard"> |
+| Today | Alerts | Map | Report |
+| --- | --- | --- | --- |
+| <img src="docs/images/mobile-today.png" width="190" alt="Today screen"> | <img src="docs/images/mobile-alerts.png" width="190" alt="Alerts screen"> | <img src="docs/images/mobile-map.png" width="190" alt="Reserve map"> | <img src="docs/images/mobile-report.png" width="190" alt="Report screen"> |
 
 The screenshots use sample data.
 

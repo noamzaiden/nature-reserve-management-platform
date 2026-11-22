@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import GoogleReserveMap from '../GoogleReserveMap'
+import { EVENT_TYPES, formatEventType } from '../eventTypes'
 import confusedEmoji from '../../emoji-confused.png'
 
 const emptyRequestForm = { reserveName: '', message: '' }
@@ -50,7 +51,7 @@ export function controlMapMarkers(pois, events, draftPoint) {
       radius: style.markerRadius,
       color: style.accent,
       fillColor: style.fill,
-      title: event.type,
+      title: formatEventType(event.type),
       lines: [`${event.priority} priority`, event.status, event.description || 'No description provided.']
     }
   })
@@ -196,7 +197,7 @@ export default function ManagerWorkspace({
       id: `event-${event.id}`,
       type: 'Event',
       title: event.origin === 'TRAVELER_REPORT' ? 'Traveler report needs review' : `${event.priority} priority event`,
-      body: `${event.reserveName}: ${event.description || event.type}`,
+      body: `${event.reserveName}: ${event.description || formatEventType(event.type)}`,
       reserveId: event.reserveId,
       reserveName: event.reserveName,
       priority: event.priority,
@@ -591,7 +592,7 @@ export default function ManagerWorkspace({
                       </> : mapPopup.type === 'event' ? <form className="map-popup-form" onSubmit={submitMapEvent}>
                         <p className="eyebrow">Create event</p>
                         <p className="map-coordinates-readout">{Number(mapEventDraft.latitude).toFixed(4)}, {Number(mapEventDraft.longitude).toFixed(4)}</p>
-                        <label>Type<select value={mapEventDraft.type} onChange={(event) => setMapEventDraft((current) => ({ ...current, type: event.target.value }))}><option value="FIRE">Fire</option><option value="BLOCKAGE">Blockage</option><option value="OTHER">Other</option></select></label>
+                        <label>Type<select value={mapEventDraft.type} onChange={(event) => setMapEventDraft((current) => ({ ...current, type: event.target.value }))}>{EVENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                         <label>Priority<select value={mapEventDraft.priority} onChange={(event) => setMapEventDraft((current) => ({ ...current, priority: event.target.value }))}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></label>
                         <label>Description<textarea value={mapEventDraft.description} onChange={(event) => setMapEventDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Describe the issue." /></label>
                         <label className="checkbox-row"><input type="checkbox" checked={mapEventDraft.publishedToTravelers} onChange={(event) => setMapEventDraft((current) => ({ ...current, publishedToTravelers: event.target.checked }))} />Publish to travelers</label>
@@ -621,7 +622,7 @@ export default function ManagerWorkspace({
                       <label>Longitude<input type="number" step="0.0001" value={eventForm.longitude} onChange={(event) => { setEventForm((current) => ({ ...current, longitude: event.target.value })); setEventFormMessage('') }} required /></label>
                       <p className="muted poi-helper-text event-form-wide">Use the map tab only when you want to create directly from a clicked map point.</p>
                       {eventFormMessage ? <p className="error-banner event-form-wide">{eventFormMessage}</p> : null}
-                      <label>Type<select value={eventForm.type} onChange={(event) => setEventForm((current) => ({ ...current, type: event.target.value }))}><option value="FIRE">Fire</option><option value="BLOCKAGE">Blockage</option><option value="OTHER">Other</option></select></label>
+                      <label>Type<select value={eventForm.type} onChange={(event) => setEventForm((current) => ({ ...current, type: event.target.value }))}>{EVENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                       <label>Priority<select value={eventForm.priority} onChange={(event) => setEventForm((current) => ({ ...current, priority: event.target.value }))}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></label>
                       <label className="event-form-wide">Description<textarea value={eventForm.description} onChange={(event) => setEventForm((current) => ({ ...current, description: event.target.value }))} placeholder="Describe the issue inside this reserve." /></label>
                       <label className="checkbox-row event-form-wide"><input type="checkbox" checked={eventForm.publishedToTravelers} onChange={(event) => setEventForm((current) => ({ ...current, publishedToTravelers: event.target.checked }))} />Publish this event to the traveler mobile app</label>
@@ -654,10 +655,10 @@ export default function ManagerWorkspace({
 
                       return (
                         <article key={event.id} className={controlEventCardClass(event)}>
-                          <div className="event-card-header"><div><strong>{event.type}</strong><span>{formatRelativeTime(event.updatedAt || event.createdAt)}</span></div><div className="event-chip-group">{event.status === 'OPEN' ? <span className="event-attention-badge" title="This event still needs manager attention">!</span> : null}<span className={`priority-chip ${priorityStyle(event.priority).badge}`}>{event.priority}</span><span className={`status-chip status-${event.status.toLowerCase()}`}>{event.status}</span></div></div>
+                          <div className="event-card-header"><div><strong>{formatEventType(event.type)}</strong><span>{formatRelativeTime(event.updatedAt || event.createdAt)}</span></div><div className="event-chip-group">{event.status === 'OPEN' ? <span className="event-attention-badge" title="This event still needs manager attention">!</span> : null}<span className={`priority-chip ${priorityStyle(event.priority).badge}`}>{event.priority}</span><span className={`status-chip status-${event.status.toLowerCase()}`}>{event.status}</span></div></div>
                           <p>{event.description || 'No description provided.'}</p>
                           <div className="event-meta"><span>Source: {event.origin}</span><span>Public: {event.publishedToTravelers ? 'Visible to travelers' : 'Manager only'}</span>{event.reporterName ? <span>Reporter: {event.reporterName}</span> : null}</div>
-                          {imageAttachments.length > 0 ? <div className="event-media-list">{imageAttachments.map((mediaItem) => <a key={mediaItem.id || mediaItem.mediaUrl} href={resolveMediaUrl(mediaItem.mediaUrl)} target="_blank" rel="noreferrer" className="event-media-link"><img src={resolveMediaUrl(mediaItem.mediaUrl)} alt={mediaItem.originalFilename || `${event.type} attachment`} className="event-media-preview" loading="lazy" /></a>)}</div> : null}
+                          {imageAttachments.length > 0 ? <div className="event-media-list">{imageAttachments.map((mediaItem) => <a key={mediaItem.id || mediaItem.mediaUrl} href={resolveMediaUrl(mediaItem.mediaUrl)} target="_blank" rel="noreferrer" className="event-media-link"><img src={resolveMediaUrl(mediaItem.mediaUrl)} alt={mediaItem.originalFilename || `${formatEventType(event.type)} attachment`} className="event-media-preview" loading="lazy" /></a>)}</div> : null}
                           <div className="event-actions"><select value={event.priority} onChange={(actionEvent) => onUpdateEventPriority(event.id, actionEvent.target.value)}><option value="LOW">Low priority</option><option value="MEDIUM">Medium priority</option><option value="HIGH">High priority</option></select><select value={event.status} onChange={(actionEvent) => onUpdateEventStatus(event.id, actionEvent.target.value)}><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="CLOSED">Closed</option></select><button type="button" className={event.publishedToTravelers ? 'secondary-button' : 'publish-button'} onClick={() => onUpdateEventPublish(event.id, !event.publishedToTravelers)}>{event.publishedToTravelers ? 'Hide from travelers' : 'Publish to travelers'}</button></div>
                         </article>
                       )

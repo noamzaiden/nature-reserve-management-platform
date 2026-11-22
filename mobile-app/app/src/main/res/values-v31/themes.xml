@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.ReserveTraveler" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">#0F3D2E</item>
+        <item name="colorPrimaryVariant">#0A2C21</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#17624A</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="bottomSheetDialogTheme">@style/BottomSheetOverlay</item>
+        <item name="android:statusBarColor">#0F3D2E</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+        <item name="android:windowBackground">@drawable/bg_splash</item>
+        <item name="android:windowSplashScreenBackground">#0F3D2E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_leaf_white</item>
+    </style>
+</resources>

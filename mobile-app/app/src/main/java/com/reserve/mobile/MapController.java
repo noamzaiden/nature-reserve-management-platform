@@ -5,6 +5,8 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 
 import androidx.appcompat.content.res.AppCompatResources;
@@ -13,39 +15,35 @@ import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
 import com.google.android.gms.maps.model.BitmapDescriptor;
 import com.google.android.gms.maps.model.BitmapDescriptorFactory;
-import com.google.android.gms.maps.model.Dash;
-import com.google.android.gms.maps.model.Gap;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.MapStyleOptions;
+import com.google.android.gms.maps.model.Marker;
 import com.google.android.gms.maps.model.MarkerOptions;
-import com.google.android.gms.maps.model.PatternItem;
 import com.google.android.gms.maps.model.PolygonOptions;
 
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 public class MapController {
 
     private static final LatLng DEFAULT_MAP_CENTER = new LatLng(31.4117, 35.0818);
     private static final float DEFAULT_MAP_ZOOM = 7f;
-    private static final int POI_ICON_SIZE_MIN_PX = 64;
-    private static final int POI_ICON_SIZE_LOW_PX = 80;
-    private static final int POI_ICON_SIZE_MEDIUM_PX = 96;
-    private static final int POI_ICON_SIZE_LARGE_PX = 112;
-    private static final int POI_ICON_SIZE_MAX_PX = 128;
-    private static final int ACTIVE_RESERVE_STROKE = Color.parseColor("#537B5D");
-    private static final int INACTIVE_RESERVE_STROKE = Color.parseColor("#8CA991");
-    private static final List<PatternItem> RESERVE_STROKE_PATTERN = Arrays.asList(new Dash(24f), new Gap(14f));
+    private static final int ACTIVE_RESERVE_STROKE = Color.parseColor("#0F6B4A");
+    private static final int ACTIVE_RESERVE_FILL = Color.parseColor("#1417A36B");
+    private static final int OUTSIDE_RESERVE_MASK = Color.parseColor("#3D1D2A24");
+    private static final int OTHER_RESERVE_STROKE = Color.parseColor("#8FB5A2");
+    private static final int OTHER_RESERVE_FILL = Color.parseColor("#0F17A36B");
+    private static final double MASK_PADDING_DEGREES = 25d;
+    private static final int ALERT_MARKER_DP = 34;
+    private static final int PLACE_MARKER_DP = 26;
 
     private final Context context;
-    private final Map<String, BitmapDescriptor> poiIconCache = new HashMap<>();
+    private final Map<String, BitmapDescriptor> iconCache = new HashMap<>();
     private GoogleMap googleMap;
     private boolean showingPois = true;
     private boolean showingHazards = true;
-    private int lastPoiIconSizePx = -1;
 
     public MapController(Context context) {
         this.context = context;
@@ -63,7 +61,6 @@ public class MapController {
 
     public void setShowPois(boolean showingPois) {
         this.showingPois = showingPois;
-        applyMapStyle();
     }
 
     public boolean isShowingHazards() {
@@ -74,274 +71,162 @@ public class MapController {
         this.showingHazards = showingHazards;
     }
 
-    public boolean shouldRefreshAfterCameraIdle() {
-        return googleMap != null && currentPoiIconSizePx() != lastPoiIconSizePx;
-    }
-
     @SuppressLint("MissingPermission")
     public void refresh(List<Reserve> reserves, List<Poi> pois, List<Event> hazards,
-                        Reserve currentReserve, boolean hasLocationPermission) {
+                        Reserve focusReserve, boolean hasLocationPermission) {
         if (googleMap == null) {
             return;
         }
 
-        lastPoiIconSizePx = currentPoiIconSizePx();
         googleMap.clear();
         applyMapStyle();
-
         if (hasLocationPermission) {
             googleMap.setMyLocationEnabled(true);
         }
 
-        drawReserveBoundsForAll(reserves, currentReserve);
-        drawPoisIfEnabled(pois);
-        drawHazardsIfEnabled(hazards);
+        drawReserves(reserves, focusReserve);
+        if (showingPois) {
+            for (Poi poi : pois) {
+                drawPlace(poi);
+            }
+        }
+        if (showingHazards) {
+            for (Event hazard : hazards) {
+                drawAlert(hazard);
+            }
+        }
     }
 
-    private void drawReserveBoundsForAll(List<Reserve> reserves, Reserve currentReserve) {
+    private void drawReserves(List<Reserve> reserves, Reserve focusReserve) {
         for (Reserve reserve : reserves) {
-            drawReserveBounds(reserve, currentReserve);
+            boolean isFocus = focusReserve != null && reserve.getId() == focusReserve.getId();
+            if (!isFocus && reserve.getAreaBounds() != null) {
+                googleMap.addPolygon(new PolygonOptions()
+                        .addAll(boundaryPoints(reserve.getAreaBounds()))
+                        .strokeWidth(2f)
+                        .strokeColor(OTHER_RESERVE_STROKE)
+                        .fillColor(OTHER_RESERVE_FILL));
+            }
+        }
+        if (focusReserve != null && focusReserve.getAreaBounds() != null) {
+            drawFocusReserve(focusReserve.getAreaBounds());
         }
     }
 
-    private void drawHazardsIfEnabled(List<Event> hazards) {
-        if (!showingHazards) {
-            return;
-        }
-        for (Event hazard : hazards) {
-            drawHazardMarker(hazard);
-        }
-    }
-
-    private void drawPoisIfEnabled(List<Poi> pois) {
-        if (!showingPois) {
-            return;
-        }
-        for (Poi poi : pois) {
-            drawPoiMarker(poi);
-        }
-    }
-
-    private void drawReserveBounds(Reserve reserve, Reserve currentReserve) {
-        AreaBounds areaBounds = reserve.getAreaBounds();
-        if (areaBounds == null || googleMap == null) {
-            return;
-        }
-
-        int strokeColor = reserve == currentReserve ? ACTIVE_RESERVE_STROKE : INACTIVE_RESERVE_STROKE;
+    // soften everything outside the reserve so its shape reads at a glance
+    private void drawFocusReserve(AreaBounds area) {
+        double south = Math.max(-85d, area.getMinLatitude() - MASK_PADDING_DEGREES);
+        double north = Math.min(85d, area.getMaxLatitude() + MASK_PADDING_DEGREES);
+        double west = area.getMinLongitude() - MASK_PADDING_DEGREES;
+        double east = area.getMaxLongitude() + MASK_PADDING_DEGREES;
 
         googleMap.addPolygon(new PolygonOptions()
-                .add(
-                        new LatLng(areaBounds.getMinLatitude(), areaBounds.getMinLongitude()),
-                        new LatLng(areaBounds.getMinLatitude(), areaBounds.getMaxLongitude()),
-                        new LatLng(areaBounds.getMaxLatitude(), areaBounds.getMaxLongitude()),
-                        new LatLng(areaBounds.getMaxLatitude(), areaBounds.getMinLongitude())
-                )
-                .strokeWidth(reserve == currentReserve ? 5f : 4f)
-                .strokeColor(strokeColor)
-                .strokePattern(RESERVE_STROKE_PATTERN)
-                .fillColor(Color.TRANSPARENT));
+                .add(new LatLng(south, west), new LatLng(south, east), new LatLng(north, east), new LatLng(north, west))
+                .addHole(boundaryPoints(area))
+                .strokeWidth(0f)
+                .fillColor(OUTSIDE_RESERVE_MASK)
+                .zIndex(1f));
+
+        googleMap.addPolygon(new PolygonOptions()
+                .addAll(boundaryPoints(area))
+                .strokeWidth(dp(2.5f))
+                .strokeColor(ACTIVE_RESERVE_STROKE)
+                .fillColor(ACTIVE_RESERVE_FILL)
+                .zIndex(2f));
     }
 
-    private void drawHazardMarker(Event hazard) {
-        if (!hazard.hasCoordinates() || googleMap == null) {
+    private List<LatLng> boundaryPoints(AreaBounds area) {
+        return Arrays.asList(
+                new LatLng(area.getMinLatitude(), area.getMinLongitude()),
+                new LatLng(area.getMinLatitude(), area.getMaxLongitude()),
+                new LatLng(area.getMaxLatitude(), area.getMaxLongitude()),
+                new LatLng(area.getMaxLatitude(), area.getMinLongitude())
+        );
+    }
+
+    private void drawAlert(Event hazard) {
+        if (!hazard.hasCoordinates()) {
             return;
         }
 
-        String snippet = hazard.getDescription().isEmpty()
-                ? context.getString(R.string.hazard_snippet, hazard.getPriority().toLowerCase(Locale.US))
-                : hazard.getDescription();
-
-        googleMap.addMarker(new MarkerOptions()
+        TravelerCatalog.AlertType type = TravelerCatalog.alertType(hazard.getType());
+        int color = TravelerCatalog.levelColor(hazard.getPriority());
+        Marker marker = googleMap.addMarker(new MarkerOptions()
                 .position(hazard.latLng())
-                .title(hazard.getType())
-                .snippet(snippet)
-                .icon(hazardIconDescriptor(hazard)));
+                .anchor(0.5f, 0.5f)
+                .icon(markerIcon(type.iconRes, color, Color.WHITE, ALERT_MARKER_DP))
+                .zIndex(8f - TravelerCatalog.levelRank(hazard.getPriority())));
+        if (marker != null) {
+            marker.setTag(hazard);
+        }
     }
 
-    private void drawPoiMarker(Poi poi) {
-        if (!poi.hasCoordinates() || googleMap == null) {
+    private void drawPlace(Poi poi) {
+        if (!poi.hasCoordinates()) {
             return;
         }
 
-        String snippet = poi.getDescription().isEmpty()
-                ? poi.getType()
-                : poi.getType() + ": " + poi.getDescription();
-
-        googleMap.addMarker(new MarkerOptions()
+        Marker marker = googleMap.addMarker(new MarkerOptions()
                 .position(poi.latLng())
-                .title(poi.getName())
-                .snippet(snippet)
-                .icon(poiIconDescriptor(poi.getType())));
+                .anchor(0.5f, 0.5f)
+                .icon(markerIcon(TravelerCatalog.placeIcon(poi.getType()), Color.WHITE, TravelerCatalog.COLOR_PLACE, PLACE_MARKER_DP))
+                .zIndex(4f));
+        if (marker != null) {
+            marker.setTag(poi);
+        }
     }
 
     private void applyMapStyle() {
-        if (googleMap == null) {
-            return;
+        if (googleMap != null) {
+            googleMap.setMapStyle(MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style_nature));
         }
-
-        googleMap.setMapStyle(MapStyleOptions.loadRawResourceStyle(
-                context,
-                showingPois ? R.raw.map_style_nature : R.raw.map_style_nature_no_poi
-        ));
     }
 
-    private float priorityHue(String priority) {
-        if ("HIGH".equalsIgnoreCase(priority)) {
-            return BitmapDescriptorFactory.HUE_RED;
-        }
-        if ("MEDIUM".equalsIgnoreCase(priority)) {
-            return BitmapDescriptorFactory.HUE_ORANGE;
-        }
-        return BitmapDescriptorFactory.HUE_YELLOW;
-    }
-
-    private BitmapDescriptor hazardIconDescriptor(Event hazard) {
-        String normalizedType = normalizeType(hazard.getType());
-        int iconSizePx = currentPoiIconSizePx();
-        int resourceId = hazardIconResourceId(normalizedType);
-        if (resourceId == 0) {
-            return BitmapDescriptorFactory.defaultMarker(priorityHue(hazard.getPriority()));
-        }
-
-        String cacheKey = "hazard:" + normalizedType + ":" + iconSizePx;
-        BitmapDescriptor cached = poiIconCache.get(cacheKey);
+    private BitmapDescriptor markerIcon(int iconRes, int fillColor, int glyphColor, int sizeDp) {
+        String key = iconRes + ":" + fillColor + ":" + glyphColor + ":" + sizeDp;
+        BitmapDescriptor cached = iconCache.get(key);
         if (cached != null) {
             return cached;
         }
 
-        BitmapDescriptor descriptor = createPoiIconDescriptor(resourceId, iconSizePx);
-        if (descriptor == null) {
-            return BitmapDescriptorFactory.defaultMarker(priorityHue(hazard.getPriority()));
-        }
-
-        poiIconCache.put(cacheKey, descriptor);
+        BitmapDescriptor descriptor = BitmapDescriptorFactory.fromBitmap(createMarkerBitmap(iconRes, fillColor, glyphColor, sizeDp));
+        iconCache.put(key, descriptor);
         return descriptor;
     }
 
-    private BitmapDescriptor poiIconDescriptor(String type) {
-        String normalizedType = normalizeType(type);
-        int iconSizePx = currentPoiIconSizePx();
-        String cacheKey = normalizedType + ":" + iconSizePx;
-        int resourceId = poiIconResourceId(normalizedType);
-        if (resourceId == 0) {
-            return BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE);
-        }
+    private Bitmap createMarkerBitmap(int iconRes, int fillColor, int glyphColor, int sizeDp) {
+        int size = Math.round(dp(sizeDp));
+        float center = size / 2f;
+        float shadow = dp(2f);
+        float radius = center - shadow;
 
-        BitmapDescriptor cached = poiIconCache.get(cacheKey);
-        if (cached != null) {
-            return cached;
-        }
-
-        BitmapDescriptor descriptor = createPoiIconDescriptor(resourceId, iconSizePx);
-        if (descriptor == null) {
-            return BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE);
-        }
-
-        poiIconCache.put(cacheKey, descriptor);
-        return descriptor;
-    }
-
-    private int hazardIconResourceId(String normalizedType) {
-        if ("fire".equals(normalizedType)) {
-            return R.drawable.poi_fire;
-        }
-        if ("blockage".equals(normalizedType) || "roadblock".equals(normalizedType)) {
-            return R.drawable.hazard_blockage;
-        }
-        if ("other".equals(normalizedType)) {
-            return R.drawable.hazard_other;
-        }
-        return 0;
-    }
-
-    private int poiIconResourceId(String normalizedType) {
-        if ("fire".equals(normalizedType) || "fire point".equals(normalizedType) || "campfire".equals(normalizedType)) {
-            return R.drawable.poi_fire;
-        }
-        if ("parking".equals(normalizedType)) {
-            return R.drawable.poi_parking;
-        }
-        if ("picnic area".equals(normalizedType)
-                || "picnic site".equals(normalizedType)
-                || "picnic".equals(normalizedType)) {
-            return R.drawable.poi_picnic_area;
-        }
-        if ("information desk".equals(normalizedType)) {
-            return R.drawable.poi_information_desk;
-        }
-        if ("viewpoint".equals(normalizedType)
-                || "lookout".equals(normalizedType)
-                || "scenic view".equals(normalizedType)
-                || "scenicview".equals(normalizedType)
-                || "scenic lookout".equals(normalizedType)) {
-            return R.drawable.poi_viewpoint;
-        }
-        if ("first aid".equals(normalizedType)) {
-            return R.drawable.poi_first_aid;
-        }
-        if ("toilet".equals(normalizedType)
-                || "restroom".equals(normalizedType)
-                || "bathroom".equals(normalizedType)
-                || "wc".equals(normalizedType)) {
-            return R.drawable.poi_restroom;
-        }
-        return 0;
-    }
-
-    private BitmapDescriptor createPoiIconDescriptor(int resourceId, int iconSizePx) {
-        Drawable drawable = AppCompatResources.getDrawable(context, resourceId);
-        if (drawable == null) {
-            return null;
-        }
-
-        Bitmap bitmap = Bitmap.createBitmap(
-                iconSizePx,
-                iconSizePx,
-                Bitmap.Config.ARGB_8888
-        );
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        int intrinsicWidth = drawable.getIntrinsicWidth();
-        int intrinsicHeight = drawable.getIntrinsicHeight();
-        if (intrinsicWidth > 0 && intrinsicHeight > 0) {
-            float scale = Math.min(
-                    (float) iconSizePx / intrinsicWidth,
-                    (float) iconSizePx / intrinsicHeight
-            );
-            int scaledWidth = Math.max(1, Math.round(intrinsicWidth * scale));
-            int scaledHeight = Math.max(1, Math.round(intrinsicHeight * scale));
-            int left = (iconSizePx - scaledWidth) / 2;
-            int top = (iconSizePx - scaledHeight) / 2;
-            drawable.setBounds(left, top, left + scaledWidth, top + scaledHeight);
-        } else {
-            drawable.setBounds(0, 0, iconSizePx, iconSizePx);
+
+        Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        shadowPaint.setColor(Color.parseColor("#33000000"));
+        canvas.drawCircle(center, center + shadow / 2f, radius + shadow / 2f, shadowPaint);
+
+        Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        borderPaint.setColor(fillColor == Color.WHITE ? TravelerCatalog.COLOR_PLACE : Color.WHITE);
+        canvas.drawCircle(center, center, radius, borderPaint);
+
+        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(fillColor);
+        canvas.drawCircle(center, center, radius - dp(1.5f), fillPaint);
+
+        Drawable icon = AppCompatResources.getDrawable(context, iconRes);
+        if (icon != null) {
+            Drawable glyph = icon.mutate();
+            glyph.setColorFilter(glyphColor, PorterDuff.Mode.SRC_IN);
+            int inset = Math.round(size * 0.26f);
+            glyph.setBounds(inset, inset, size - inset, size - inset);
+            glyph.draw(canvas);
         }
-        drawable.draw(canvas);
-        return BitmapDescriptorFactory.fromBitmap(bitmap);
+        return bitmap;
     }
 
-    private int currentPoiIconSizePx() {
-        if (googleMap == null) {
-            return POI_ICON_SIZE_MEDIUM_PX;
-        }
-
-        float zoom = googleMap.getCameraPosition().zoom;
-        if (zoom < 9f) {
-            return POI_ICON_SIZE_MIN_PX;
-        }
-        if (zoom < 11f) {
-            return POI_ICON_SIZE_LOW_PX;
-        }
-        if (zoom < 13f) {
-            return POI_ICON_SIZE_MEDIUM_PX;
-        }
-        if (zoom < 15f) {
-            return POI_ICON_SIZE_LARGE_PX;
-        }
-        return POI_ICON_SIZE_MAX_PX;
-    }
-
-    private String normalizeType(String type) {
-        return type == null ? "" : type.trim().toLowerCase(Locale.US);
+    private float dp(float value) {
+        return value * context.getResources().getDisplayMetrics().density;
     }
 }
