@@ -231,8 +231,18 @@ final class HomeScreenController {
         loadWeather(false);
     }
 
-    void setServerOnline(Boolean online) {
-        offlineText.setVisibility(Boolean.FALSE.equals(online) ? View.VISIBLE : View.GONE);
+    // tells the user how old the saved information is when the server cannot be reached
+    void setServerOnline(Boolean online, long lastSyncMillis) {
+        boolean isOffline = Boolean.FALSE.equals(online);
+        offlineText.setVisibility(isOffline ? View.VISIBLE : View.GONE);
+        if (!isOffline) {
+            return;
+        }
+        if (lastSyncMillis <= 0L) {
+            offlineText.setText(R.string.home_offline_no_data);
+            return;
+        }
+        offlineText.setText(activity.getString(R.string.home_offline_since, formatSyncAge(lastSyncMillis)));
     }
 
     // start where the user is, until they pick another scope
@@ -997,6 +1007,20 @@ final class HomeScreenController {
         long minutes = Math.max(0L, (System.currentTimeMillis() - createdMillis) / 60000L);
         if (minutes < 1L) {
             return activity.getString(R.string.time_now);
+        }
+        if (minutes < 60L) {
+            return activity.getString(R.string.time_minutes, (int) minutes);
+        }
+        if (minutes < 1440L) {
+            return activity.getString(R.string.time_hours, (int) (minutes / 60L));
+        }
+        return activity.getString(R.string.time_days, (int) (minutes / 1440L));
+    }
+
+    private String formatSyncAge(long syncMillis) {
+        long minutes = Math.max(0L, (System.currentTimeMillis() - syncMillis) / 60000L);
+        if (minutes < 1L) {
+            return activity.getString(R.string.time_now).toLowerCase(Locale.US);
         }
         if (minutes < 60L) {
             return activity.getString(R.string.time_minutes, (int) minutes);

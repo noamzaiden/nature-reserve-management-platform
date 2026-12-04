@@ -6,13 +6,10 @@
     <string name="status_loading_map">Loading reserve map...</string>
     <string name="status_map_unavailable">Map unavailable. Add a valid MAPS_API_KEY to gradle.properties and rebuild the app.</string>
     <string name="status_loading_reserves">Loading reserve boundaries...</string>
-    <string name="status_loading_hazards">Loading hazards...</string>
-    <string name="status_poi_load_failed">Could not load points of interest.</string>
     <string name="status_location_permission_needed">Location permission is needed so the app can tell which reserve you are in.</string>
     <string name="status_location_waiting">Waiting for your live location...</string>
     <string name="status_map_ready">Map ready.</string>
-    <string name="status_reserve_load_failed">Could not reach the server. Reserve data is unavailable right now. Retrying automatically...</string>
-    <string name="status_hazard_load_failed">Could not refresh hazards. Retrying automatically...</string>
+    <string name="status_reserve_load_failed">Can\'t reach the server. Retrying automatically.</string>
     <string name="status_report_sending">Sending your report...</string>
     <string name="status_report_sent">Report sent for review.</string>
     <string name="status_report_failed">Could not send the report.</string>
@@ -121,6 +118,9 @@
     <string name="directions">Directions</string>
     <string name="directions_unavailable">No app is available for directions.</string>
     <string name="home_offline">Offline. Showing the last available information.</string>
+    <string name="home_offline_since">Offline. Showing information saved %1$s.</string>
+    <string name="home_offline_no_data">Offline. Alerts will appear once the app can reach the server.</string>
+    <string name="report_failed_with_reason">Could not send the report: %1$s</string>
     <string name="home_pill_inside">You are in this reserve</string>
     <string name="home_pill_outside">Closest reserve to you</string>
     <string name="home_pill_no_location">We can\'t find your location</string>
@@ -231,7 +231,7 @@
     <string name="today_permission_title">Turn on location</string>
     <string name="today_permission_detail">See your reserve, nearby alerts, and exact distances.</string>
     <string name="today_enable">Enable location</string>
-    <string name="today_edge_inside">%1$s to the reserve boundary</string>
+    <string name="today_edge_inside">%1$s from the nearest reserve edge</string>
     <string name="today_edge_outside">%1$s from you</string>
     <string name="today_no_reserves">No active reserves right now</string>
     <string name="today_clear">No active alerts in this reserve</string>

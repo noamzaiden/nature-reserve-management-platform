@@ -4,3 +4,5 @@ MAPS_API_KEY=YOUR_GOOGLE_MAPS_API_KEY
 OPEN_WEATHER_API_KEY=YOUR_OPENWEATHER_API_KEY
 BACKEND_API_BASE=http://10.0.2.2:8080/api/public
 OPEN_WEATHER_API_BASE=https://api.openweathermap.org/data/2.5/weather
+# HTTPS address of the production backend, used by release builds
+RELEASE_BACKEND_API_BASE=https://reserve.example.com/api/public

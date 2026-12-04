@@ -141,10 +141,18 @@ final class ReportSubmissionController {
                     showLongToast(R.string.report_sent_toast);
                     host.reloadHazards();
                 });
+            } catch (ApiHttp.ApiException exception) {
+                // the server answered, so the connection works but the report was rejected
+                activity.runOnUiThread(() -> {
+                    host.updateServerStatus(true);
+                    host.setBusyState(false, activity.getString(R.string.status_report_failed));
+                    showFailureReason(exception.getServerMessage());
+                });
             } catch (Exception exception) {
                 activity.runOnUiThread(() -> {
                     host.updateServerStatus(false);
                     host.setBusyState(false, activity.getString(R.string.status_report_failed));
+                    showFailureReason("");
                 });
             }
         });
@@ -162,6 +170,13 @@ final class ReportSubmissionController {
         }
         String trimmedType = reportType.trim();
         return trimmedType.isEmpty() ? "OTHER" : trimmedType;
+    }
+
+    private void showFailureReason(String serverMessage) {
+        String message = serverMessage == null || serverMessage.isEmpty()
+                ? activity.getString(R.string.status_report_failed)
+                : activity.getString(R.string.report_failed_with_reason, serverMessage);
+        Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
     }
 
     private void showShortToast(int messageResId) {

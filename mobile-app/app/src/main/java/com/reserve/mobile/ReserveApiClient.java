@@ -1,81 +1,111 @@
 package com.reserve.mobile;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import java.io.IOException;
 import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ReserveApiClient {
 
-    private static final String RESERVES_PATH = "/reserves";
-    private static final String EVENTS_PATH = "/events?reserveId=";
-    public List<Reserve> loadReserves() throws Exception {
-        return parseReserves(loadJsonArray(RESERVES_PATH));
-    }
+    private static final String FEED_PATH = "/feed";
 
-    public List<Event> loadPublishedHazards(List<Reserve> reserves) throws Exception {
-        List<Event> hazards = new ArrayList<>();
-
-        for (Reserve reserve : reserves) {
-            hazards.addAll(parseHazardsForReserve(reserve));
+    // sends the last ETag so an unchanged feed costs an empty 304 response
+    FeedResponse fetchFeed(String etag) throws IOException {
+        HttpURLConnection connection = ApiHttp.open(BuildConfig.BACKEND_API_BASE + FEED_PATH, "GET", ApiHttp.READ_TIMEOUT_MS);
+        if (etag != null && !etag.isEmpty()) {
+            connection.setRequestProperty("If-None-Match", etag);
         }
 
-        return hazards;
-    }
-
-    public List<Poi> loadPois(List<Reserve> reserves) throws Exception {
-        List<Poi> pois = new ArrayList<>();
-
-        for (Reserve reserve : reserves) {
-            pois.addAll(parsePoisForReserve(reserve));
+        try {
+            if (connection.getResponseCode() == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                return FeedResponse.notModified(etag);
+            }
+            ApiHttp.requireSuccess(connection);
+            return FeedResponse.changed(connection.getHeaderField("ETag"), ApiHttp.readBody(connection));
+        } finally {
+            connection.disconnect();
         }
-
-        return pois;
     }
 
-    private Reserve parseReserve(JSONObject reserve) throws Exception {
-        String name = reserve.optString("name", "Unknown reserve");
-        return new Reserve(
-                reserve.getLong("id"),
-                name,
-                reserve.optString("displayName", name),
-                reserve.optDouble("centerLatitude", Double.NaN),
-                reserve.optDouble("centerLongitude", Double.NaN),
-                parseAreaBounds(reserve.optJSONObject("area"))
+    TravelerFeed parseFeed(String json, long fetchedAtMillis) throws JSONException {
+        JSONObject feed = new JSONObject(json);
+        return new TravelerFeed(
+                parseReserves(feed.optJSONArray("reserves")),
+                parseEvents(feed.optJSONArray("events")),
+                parsePois(feed.optJSONArray("pois")),
+                fetchedAtMillis
         );
     }
 
-    private List<Reserve> parseReserves(JSONArray response) throws Exception {
+    // Helper methods
+    private List<Reserve> parseReserves(JSONArray array) throws JSONException {
         List<Reserve> reserves = new ArrayList<>();
-        for (int index = 0; index < response.length(); index++) {
-            reserves.add(parseReserve(response.getJSONObject(index)));
+        if (array == null) {
+            return reserves;
+        }
+        for (int index = 0; index < array.length(); index++) {
+            JSONObject reserve = array.getJSONObject(index);
+            String name = reserve.optString("name", "Unknown reserve");
+            reserves.add(new Reserve(
+                    reserve.getLong("id"),
+                    name,
+                    reserve.optString("displayName", name),
+                    reserve.optDouble("centerLatitude", Double.NaN),
+                    reserve.optDouble("centerLongitude", Double.NaN),
+                    parseAreaBounds(reserve.optJSONObject("area"))
+            ));
         }
         return reserves;
     }
 
-    private List<Event> parseHazardsForReserve(Reserve reserve) throws Exception {
-        JSONArray response = loadJsonArray(EVENTS_PATH + reserve.getId());
-        List<Event> hazards = new ArrayList<>();
-        for (int index = 0; index < response.length(); index++) {
-            hazards.add(parseEvent(reserve.getId(), response.getJSONObject(index)));
+    private List<Event> parseEvents(JSONArray array) throws JSONException {
+        List<Event> events = new ArrayList<>();
+        if (array == null) {
+            return events;
         }
-        return hazards;
+        for (int index = 0; index < array.length(); index++) {
+            JSONObject event = array.getJSONObject(index);
+            events.add(new Event(
+                    event.optLong("id", 0L),
+                    event.optLong("reserveId", 0L),
+                    event.optString("type", "OTHER"),
+                    event.optString("priority", "LOW"),
+                    optText(event, "description"),
+                    event.optDouble("latitude", Double.NaN),
+                    event.optDouble("longitude", Double.NaN),
+                    event.optString("status", ""),
+                    event.optString("createdAt", "")
+            ));
+        }
+        return events;
     }
 
-    private List<Poi> parsePoisForReserve(Reserve reserve) throws Exception {
-        JSONArray response = loadJsonArray(RESERVES_PATH + "/" + reserve.getId() + "/pois");
+    private List<Poi> parsePois(JSONArray array) throws JSONException {
         List<Poi> pois = new ArrayList<>();
-        for (int index = 0; index < response.length(); index++) {
-            pois.add(parsePoi(reserve.getId(), response.getJSONObject(index)));
+        if (array == null) {
+            return pois;
+        }
+        for (int index = 0; index < array.length(); index++) {
+            JSONObject poi = array.getJSONObject(index);
+            pois.add(new Poi(
+                    poi.optLong("reserveId", 0L),
+                    poi.optString("typeName", "POI"),
+                    poi.optString("name", "POI"),
+                    optText(poi, "description"),
+                    poi.optDouble("latitude", Double.NaN),
+                    poi.optDouble("longitude", Double.NaN)
+            ));
         }
         return pois;
+    }
+
+    // optString turns a JSON null into the text "null"
+    private String optText(JSONObject object, String key) {
+        return object.isNull(key) ? "" : object.optString(key, "");
     }
 
     private AreaBounds parseAreaBounds(JSONObject area) {
@@ -90,69 +120,36 @@ public class ReserveApiClient {
         );
     }
 
-    private Event parseEvent(long reserveId, JSONObject event) {
-        return new Event(
-                event.optLong("id", 0L),
-                reserveId,
-                event.optString("type", "OTHER"),
-                event.optString("priority", "LOW"),
-                event.optString("description", ""),
-                event.optDouble("latitude", Double.NaN),
-                event.optDouble("longitude", Double.NaN),
-                event.optString("status", ""),
-                event.optString("createdAt", "")
-        );
-    }
+    static final class FeedResponse {
 
-    private Poi parsePoi(long reserveId, JSONObject poi) {
-        return new Poi(
-                poi.optLong("reserveId", reserveId),
-                poi.optString("typeName", "POI"),
-                poi.optString("name", "POI"),
-                poi.optString("description", ""),
-                poi.optDouble("latitude", Double.NaN),
-                poi.optDouble("longitude", Double.NaN)
-        );
-    }
+        private final boolean notModified;
+        private final String etag;
+        private final String body;
 
-    private JSONArray loadJsonArray(String path) throws Exception {
-        return new JSONArray(readJsonFromGet(BuildConfig.BACKEND_API_BASE + path));
-    }
-
-    private String readJsonFromGet(String url) throws Exception {
-        HttpURLConnection connection = openJsonGetConnection(url);
-
-        try {
-            requireSuccessResponse(connection, "GET failed with status");
-            return readResponseText(connection);
-        } finally {
-            connection.disconnect();
+        private FeedResponse(boolean notModified, String etag, String body) {
+            this.notModified = notModified;
+            this.etag = etag;
+            this.body = body;
         }
-    }
 
-    private HttpURLConnection openJsonGetConnection(String urlText) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(urlText).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setRequestProperty("Accept", "application/json");
-        return connection;
-    }
-
-    private void requireSuccessResponse(HttpURLConnection connection, String errorPrefix) throws Exception {
-        int responseCode = connection.getResponseCode();
-        if (responseCode < 200 || responseCode >= 300) {
-            throw new IllegalStateException(errorPrefix + " " + responseCode);
+        static FeedResponse notModified(String etag) {
+            return new FeedResponse(true, etag, null);
         }
-    }
 
-    private String readResponseText(HttpURLConnection connection) throws Exception {
-        try (InputStream input = new BufferedInputStream(connection.getInputStream());
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int bytesRead;
-            while ((bytesRead = input.read(buffer)) != -1) {
-                output.write(buffer, 0, bytesRead);
-            }
-            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        static FeedResponse changed(String etag, String body) {
+            return new FeedResponse(false, etag, body);
+        }
+
+        boolean isNotModified() {
+            return notModified;
+        }
+
+        String getEtag() {
+            return etag;
+        }
+
+        String getBody() {
+            return body;
         }
     }
 }
