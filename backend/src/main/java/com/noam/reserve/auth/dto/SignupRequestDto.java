@@ -11,10 +11,12 @@ public class SignupRequestDto {
 
     @Email
     @NotBlank
+    @Size(max = 255)
     private String email;
 
+    // BCrypt only reads the first 72 bytes
     @NotBlank
-    @Size(min = 8, max = 100)
+    @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters")
     private String password;
 
     public String getName() { return name; }
