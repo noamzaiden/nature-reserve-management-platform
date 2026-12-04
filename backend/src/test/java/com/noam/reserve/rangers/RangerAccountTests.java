@@ -22,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -82,6 +84,14 @@ class RangerAccountTests extends AbstractHttpTest {
         assertEquals(rangerEmail, ranger.account().email());
         assertTrue(ranger.account().enabled());
         assertEquals("RANGER", authService.login(login(rangerEmail, PASSWORD)).role());
+    }
+
+    @Test
+    void rangersStaySignedInForMoreThanOneShift() {
+        String token = authService.login(login(rangerEmail, PASSWORD)).token();
+        Instant expiresAt = jwtService.parseToken(token).getExpiration().toInstant();
+
+        assertTrue(expiresAt.isAfter(Instant.now().plus(Duration.ofDays(1))));
     }
 
     @Test

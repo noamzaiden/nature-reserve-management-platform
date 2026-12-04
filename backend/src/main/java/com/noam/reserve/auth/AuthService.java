@@ -11,6 +11,7 @@ import com.noam.reserve.security.JwtService;
 import com.noam.reserve.users.User;
 import com.noam.reserve.users.UserRepository;
 import com.noam.reserve.users.UserRole;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -25,16 +26,19 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final CurrentUserService currentUserService;
+    private final long rangerSessionSeconds;
 
     // hash of a random value, checked when the email is unknown
     private final String dummyPasswordHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       CurrentUserService currentUserService) {
+                       CurrentUserService currentUserService,
+                       @Value("${app.security.jwt.ranger-expiration-seconds:1209600}") long rangerSessionSeconds) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.currentUserService = currentUserService;
+        this.rangerSessionSeconds = rangerSessionSeconds;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -77,11 +81,13 @@ public class AuthService {
     }
 
     // Helper methods
+    // a ranger stays signed in across shifts; the manager can still end it at once by
+    // resetting the password or pausing access, which bumps the token version
     private LoginResponseDto issueToken(User user) {
-        String token = jwtService.generateToken(
-                user.getEmail(),
-                Map.of("role", user.getRole().name(), "userId", user.getId(), "tv", user.getTokenVersion())
-        );
+        Map<String, Object> claims = Map.of("role", user.getRole().name(), "userId", user.getId(), "tv", user.getTokenVersion());
+        String token = user.getRole() == UserRole.RANGER
+                ? jwtService.generateToken(user.getEmail(), claims, rangerSessionSeconds)
+                : jwtService.generateToken(user.getEmail(), claims);
         return new LoginResponseDto(token, user.getRole().name(), user.getId());
     }
 
