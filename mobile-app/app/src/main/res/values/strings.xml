@@ -300,4 +300,17 @@
     <string name="essential_ranger">Rangers</string>
     <string name="essential_viewpoint">Viewpoint</string>
     <string name="essential_picnic">Picnic</string>
+
+    <!-- Ranger sign-in -->
+    <string name="ranger_sign_in_title">Ranger sign-in</string>
+    <string name="ranger_sign_in_intro">Get report assignments from your reserve manager and let them know when you are available.</string>
+    <string name="ranger_sign_in_email">Email</string>
+    <string name="ranger_sign_in_password">Password</string>
+    <string name="ranger_sign_in_button">Sign in and start shift</string>
+    <string name="ranger_sign_in_help">Your reserve manager creates your account and can reset your password. Visitors do not need to sign in to use the app.</string>
+    <string name="ranger_sign_in_bad_email">Enter the email your manager gave you.</string>
+    <string name="ranger_sign_in_no_password">Enter your password.</string>
+    <string name="ranger_sign_in_wrong">The email or password is wrong, or your access was paused. Ask your reserve manager.</string>
+    <string name="ranger_sign_in_failed">Could not sign in. Try again.</string>
+    <string name="ranger_offline">No connection to the server. Check your signal and try again.</string>
 </resources>
