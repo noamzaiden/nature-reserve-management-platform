@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,4 +53,11 @@ public interface EventRepository extends JpaRepository<Event, Long> {
             group by e.reserve.id
             """)
     List<ReserveEventCounts> countEventsByReserve(@Param("closedStatus") EventStatus closedStatus);
+
+    // the open events of many rangers in one query
+    List<Event> findByAssignedRangerIdInAndStatusNotOrderByCreatedAtDesc(Collection<Long> rangerIds, EventStatus status);
+
+    boolean existsByAssignedRangerIdAndStatusNot(Long rangerId, EventStatus status);
+
+    boolean existsByAssignedRangerIdAndStatusNotAndIdNot(Long rangerId, EventStatus status, Long eventId);
 }
