@@ -52,14 +52,18 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
     localStorage.setItem(seenAlertsKey(profile.email), JSON.stringify(seenIds))
   }, [profile.email, seenIds])
 
-  // a ranger's answer pops up as soon as it arrives, not only in the bell
+  // a ranger's answer pops up as soon as it arrives, not only in the bell;
+  // what was already waiting at sign-in stays in the bell
   useEffect(() => {
+    if (!lastUpdated) {
+      return
+    }
     const unread = inbox.items.filter((item) => !item.read)
     if (announcedIds.current !== null) {
       unread.filter((item) => !announcedIds.current.has(item.id)).forEach((item) => toast.info(item.title))
     }
     announcedIds.current = new Set(inbox.items.map((item) => item.id))
-  }, [inbox, toast])
+  }, [inbox, lastUpdated, toast])
 
   function openReserve(reserveId) {
     setSelectedReserveId(reserveId)
