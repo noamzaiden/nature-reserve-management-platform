@@ -20,6 +20,7 @@ const PATHS = {
   pin: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></>,
   alert: <><path d="M12 3 2 20h20Z" /><path d="M12 10v4M12 17v.5" /></>,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  phone: <path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />,
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20" /></>,
   traveler: <><circle cx="12" cy="5" r="2" /><path d="M10 22l1-7-2-2 1.5-5h3L15 13l-2 2 1 7" /><path d="M16 8l2 1v4" /></>,
   chevronRight: <path d="m9 6 6 6-6 6" />,

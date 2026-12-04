@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
-import { eventApi, managerApi } from '../api/endpoints'
+import { eventApi, managerApi, rangerApi } from '../api/endpoints'
 import { usePolling } from '../hooks/usePolling'
 
 const LIVE_REFRESH_MS = 30000
@@ -11,22 +11,25 @@ export function useManagerData() {
   const [events, setEvents] = useState([])
   const [requests, setRequests] = useState([])
   const [suggestions, setSuggestions] = useState([])
+  const [rangers, setRangers] = useState([])
   const [isLoading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [lastUpdated, setLastUpdated] = useState(null)
 
   const loadAll = useCallback(async () => {
     try {
-      const [reserveList, eventList, requestList, suggestionList] = await Promise.all([
+      const [reserveList, eventList, requestList, suggestionList, rangerList] = await Promise.all([
         managerApi.reserves(),
         eventApi.list(),
         managerApi.requests(),
-        managerApi.inactiveSuggestions()
+        managerApi.inactiveSuggestions(),
+        rangerApi.list()
       ])
       setReserves(reserveList)
       setEvents(eventList)
       setRequests(requestList)
       setSuggestions(suggestionList)
+      setRangers(rangerList)
       setLoadError('')
       setLastUpdated(new Date())
     } catch (error) {
@@ -37,12 +40,13 @@ export function useManagerData() {
     }
   }, [])
 
-  // reserves rarely change, so live refresh only reloads events and requests
+  // reserves rarely change, so live refresh only reloads events, requests, and rangers
   const refreshLive = useCallback(async () => {
     try {
-      const [eventList, requestList] = await Promise.all([eventApi.list(), managerApi.requests()])
+      const [eventList, requestList, rangerList] = await Promise.all([eventApi.list(), managerApi.requests(), rangerApi.list()])
       setEvents(eventList)
       setRequests(requestList)
+      setRangers(rangerList)
       setLastUpdated(new Date())
     } catch {
       // the next poll tries again
@@ -67,5 +71,27 @@ export function useManagerData() {
     setRequests((current) => [created, ...current])
   }, [])
 
-  return { reserves, events, requests, suggestions, isLoading, loadError, lastUpdated, reload: loadAll, replaceEvent, addEvent, addRequest }
+  // event changes can change a ranger's status, so the list is reloaded after them
+  const reloadRangers = useCallback(async () => {
+    try {
+      setRangers(await rangerApi.list())
+    } catch {
+      // the next live refresh tries again
+    }
+  }, [])
+
+  const saveRanger = useCallback((saved) => {
+    setRangers((current) => current.some((ranger) => ranger.id === saved.id)
+      ? current.map((ranger) => ranger.id === saved.id ? saved : ranger)
+      : [...current, saved])
+  }, [])
+
+  const removeRanger = useCallback((rangerId) => {
+    setRangers((current) => current.filter((ranger) => ranger.id !== rangerId))
+  }, [])
+
+  return {
+    reserves, events, requests, suggestions, rangers, isLoading, loadError, lastUpdated,
+    reload: loadAll, replaceEvent, addEvent, addRequest, reloadRangers, saveRanger, removeRanger
+  }
 }

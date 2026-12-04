@@ -8,6 +8,7 @@ import ControlCenter from './ControlCenter'
 import EventDrawer from './EventDrawer'
 import OverviewPage from './OverviewPage'
 import { NotificationsButton } from './parts'
+import RangersPage from './RangersPage'
 import RequestsPage from './RequestsPage'
 import ReservesPage from './ReservesPage'
 import { buildNotifications, buildReserveSummaries, highestActivePriority } from './summaries'
@@ -17,7 +18,10 @@ const seenAlertsKey = (email) => `manager-seen-alerts-${email}`
 
 export default function ManagerWorkspace({ profile, onSignOut }) {
   const toast = useToast()
-  const { reserves, events, requests, suggestions, isLoading, loadError, lastUpdated, reload, replaceEvent, addEvent, addRequest } = useManagerData()
+  const {
+    reserves, events, requests, suggestions, rangers, isLoading, loadError, lastUpdated,
+    reload, replaceEvent, addEvent, addRequest, saveRanger, removeRanger
+  } = useManagerData()
   const [page, setPage] = useState('overview')
   const [selectedReserveId, setSelectedReserveId] = useState(null)
   const [openEventId, setOpenEventId] = useState(null)
@@ -28,6 +32,7 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
   const selectedReserve = reserveSummaries.find((reserve) => reserve.id === selectedReserveId) || reserveSummaries[0] || null
   const openEvent = events.find((event) => event.id === openEventId) || null
   const openRequestCount = requests.filter((request) => request.status === 'OPEN').length
+  const availableRangerCount = rangers.filter((ranger) => ranger.status === 'AVAILABLE').length
 
   useEffect(() => {
     localStorage.setItem(seenAlertsKey(profile.email), JSON.stringify(seenIds))
@@ -42,6 +47,13 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
     setSelectedReserveId(event.reserveId)
     setPage('control')
     setOpenEventId(event.id)
+  }
+
+  function openEventById(eventId) {
+    const event = events.find((candidate) => candidate.id === eventId)
+    if (event) {
+      openEventDetails(event)
+    }
   }
 
   function openNotification(item) {
@@ -87,6 +99,7 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
     { id: 'overview', label: 'Overview', icon: 'overview' },
     { id: 'reserves', label: 'Reserves', icon: 'reserves', badge: reserveSummaries.length || null },
     { id: 'control', label: 'Control center', icon: 'map', disabled: !selectedReserve },
+    { id: 'rangers', label: 'Rangers', icon: 'users', badge: availableRangerCount || null },
     { id: 'requests', label: 'Requests', icon: 'inbox', badge: openRequestCount || null }
   ]
   const reserveNavItems = reserveSummaries.map((reserve) => ({
@@ -112,6 +125,7 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
       {page === 'overview' ? <OverviewPage profile={profile} isLoading={isLoading} reserveSummaries={reserveSummaries} events={events} headerActions={headerActions} onOpenReserve={openReserve} onOpenEvent={openEventDetails} onOpenRequests={() => setPage('requests')} /> : null}
       {page === 'reserves' ? <ReservesPage reserveSummaries={reserveSummaries} headerActions={headerActions} onOpenReserve={openReserve} onOpenRequests={() => setPage('requests')} /> : null}
       {page === 'control' && selectedReserve ? <ControlCenter key={selectedReserve.id} reserve={selectedReserve} headerActions={headerActions} selectedEventId={openEventId} onSelectEvent={(event) => setOpenEventId(event.id)} onEventCreated={(event) => { addEvent(event); setOpenEventId(event.id) }} /> : null}
+      {page === 'rangers' ? <RangersPage rangers={rangers} reserveSummaries={reserveSummaries} headerActions={headerActions} onRangerSaved={saveRanger} onRangerRemoved={removeRanger} onOpenEvent={openEventById} onRequestReserve={() => setPage('requests')} /> : null}
       {page === 'requests' ? <RequestsPage requests={requests} suggestions={suggestions} headerActions={headerActions} onCreateRequest={createRequest} /> : null}
       {openEvent ? <EventDrawer key={openEvent.id} event={openEvent} onClose={() => setOpenEventId(null)} onEventUpdated={replaceEvent} /> : null}
     </AppShell>
