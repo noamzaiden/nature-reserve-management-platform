@@ -83,7 +83,7 @@
     <string name="report_requires_reserve">Please choose a reserve.</string>
     <string name="report_requires_description">Add a short description.</string>
     <string name="report_requires_location">We need a location. Wait a moment, or choose a place on the map.</string>
-    <string name="report_sent_toast">Thank you. Your report was sent to the reserve team.</string>
+    <string name="report_sent_toast">Thank you. Follow your report under Your reports on Today.</string>
     <string name="report_pick_location">Please choose the reserve and the place of the problem.</string>
     <string name="report_location_waiting">Waiting for your location...</string>
     <string name="report_location_ready">Location: %1$.5f, %2$.5f</string>
@@ -221,8 +221,15 @@
     <string name="level_high">High risk</string>
     <string name="level_medium">Caution</string>
     <string name="level_low">Advisory</string>
-    <string name="status_open">Reported</string>
-    <string name="status_in_progress">Being handled</string>
+    <string name="report_status_open">Not handled yet</string>
+    <string name="report_status_in_progress">Being handled</string>
+    <string name="report_status_handled">Handled</string>
+    <string name="detail_status_meta">%1$s · %2$s · reported %3$s</string>
+    <string name="my_reports_title">Your reports</string>
+    <string name="my_reports_hint">Only this phone sees them. They are kept for 30 days.</string>
+    <string name="my_report_sent">Sent %1$s</string>
+    <string name="alerts_resolved_title">Handled in the last day</string>
+    <string name="alerts_resolved_hint">Reports the reserve team has already dealt with.</string>
     <string name="today_inside">You are in</string>
     <string name="today_outside">Closest reserve</string>
     <string name="today_no_location">Your location</string>

@@ -26,7 +26,7 @@ final class ReportSubmissionController {
 
         void onMissingLocationForReport();
 
-        void onReportSubmitted();
+        void onReportSubmitted(ReportApiClient.Receipt receipt);
 
         void reloadHazards();
 
@@ -133,10 +133,10 @@ final class ReportSubmissionController {
                         reportLatLng.longitude,
                         attachmentSnapshot
                 );
-                reportApiClient.submitTravelerReport(contentResolver, reportData);
+                ReportApiClient.Receipt receipt = reportApiClient.submitTravelerReport(contentResolver, reportData);
                 activity.runOnUiThread(() -> {
                     host.updateServerStatus(true);
-                    host.onReportSubmitted();
+                    host.onReportSubmitted(receipt);
                     host.setBusyState(false, activity.getString(R.string.status_report_sent));
                     showLongToast(R.string.report_sent_toast);
                     host.reloadHazards();

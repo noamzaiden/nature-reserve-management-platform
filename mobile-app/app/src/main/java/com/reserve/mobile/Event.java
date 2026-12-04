@@ -13,9 +13,10 @@ public final class Event {
     private final double longitude;
     private final String status;
     private final String createdAt;
+    private final String updatedAt;
 
     public Event(long id, long reserveId, String type, String priority, String description,
-                 double latitude, double longitude, String status, String createdAt) {
+                 double latitude, double longitude, String status, String createdAt, String updatedAt) {
         this.id = id;
         this.reserveId = reserveId;
         this.type = type;
@@ -25,6 +26,7 @@ public final class Event {
         this.longitude = longitude;
         this.status = status == null ? "" : status;
         this.createdAt = createdAt == null ? "" : createdAt;
+        this.updatedAt = updatedAt == null || updatedAt.isEmpty() ? this.createdAt : updatedAt;
     }
 
     public long getId() {
@@ -37,6 +39,11 @@ public final class Event {
 
     public String getCreatedAt() {
         return createdAt;
+    }
+
+    // when the status last changed, so "handled 10 min ago" reads right
+    public String getUpdatedAt() {
+        return updatedAt;
     }
 
     public long getReserveId() {

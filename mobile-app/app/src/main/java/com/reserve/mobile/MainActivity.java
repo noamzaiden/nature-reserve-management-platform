@@ -146,6 +146,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private final List<Reserve> reserves = new ArrayList<>();
     private final List<Poi> allPois = new ArrayList<>();
     private final List<Event> allHazards = new ArrayList<>();
+    private final List<Event> resolvedHazards = new ArrayList<>();
     private final ReserveApiClient reserveApiClient = new ReserveApiClient();
     private final ReportApiClient reportApiClient = new ReportApiClient();
     private final WeatherApiClient weatherApiClient = new WeatherApiClient();
@@ -163,6 +164,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private LocationController locationController;
     private HomeScreenController homeController;
     private RangerDutyController rangerController;
+    private ReportTracker reportTracker;
     private Reserve mapFocusReserve;
     private int currentScreen = SCREEN_HOME;
     private int previousScreen = SCREEN_HOME;
@@ -234,7 +236,9 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         }
 
         @Override
-        public void onReportSubmitted() {
+        public void onReportSubmitted(ReportApiClient.Receipt receipt) {
+            reportTracker.add(receipt);
+            homeController.setMyReports(reportTracker.getReports());
             resetReportDraft();
             showScreen(SCREEN_HOME);
         }
@@ -332,6 +336,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         reportMediaController = new ReportMediaController(this, selectedMediaText);
         homeController = new HomeScreenController(this, this, weatherApiClient, executorService);
         rangerController = new RangerDutyController(this, rangerHost);
+        reportTracker = new ReportTracker(this, reportApiClient, executorService);
+        homeController.setMyReports(reportTracker.getReports());
         configureRangerSignIn();
         configureTypeSpinner();
         configureMediaPicker();
@@ -781,7 +787,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void renderHome() {
-        homeController.render(currentUserLatLng, currentReserveState, reserves, allHazards, allPois, hasLocationPermission());
+        homeController.render(currentUserLatLng, currentReserveState, reserves, allHazards, resolvedHazards, allPois,
+                hasLocationPermission());
     }
 
     private void updateMapFocusText() {
@@ -1001,6 +1008,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         syncInFlight = false;
         failedSyncCount = 0;
         updateServerStatus(true);
+        reportTracker.refresh(reports -> homeController.setMyReports(reports));
         scheduleNextSync(SYNC_INTERVAL_MS);
     }
 
@@ -1227,6 +1235,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         reserves.addAll(feed.getReserves());
         allHazards.clear();
         allHazards.addAll(feed.getEvents());
+        resolvedHazards.clear();
+        resolvedHazards.addAll(feed.getResolvedEvents());
         allPois.clear();
         allPois.addAll(feed.getPois());
 
