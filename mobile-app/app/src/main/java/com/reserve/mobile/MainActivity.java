@@ -52,8 +52,9 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity implements OnMapReadyCallback, LocationController.Host, HomeScreenController.Host {
 
-    private static final long HAZARD_POLL_INTERVAL_MS = 15000L;
-    private static final long BACKEND_RETRY_INTERVAL_MS = 5000L;
+    private static final long SYNC_INTERVAL_MS = 30000L;
+    private static final long RETRY_BASE_DELAY_MS = 5000L;
+    private static final long RETRY_MAX_DELAY_MS = 60000L;
     private static final long SPLASH_DURATION_MS = 1400L;
     private static final float POINT_FOCUS_ZOOM = 15.5f;
     private static final int SCREEN_HOME = 0;
@@ -148,8 +149,9 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private GoogleMap googleMap;
     private MapController mapController;
     private WeatherUiController weatherController;
-    private EventPollingController hazardPollingController;
-    private EventPollingController backendRetryController;
+    private TravelerFeedStore feedStore;
+    private final android.os.Handler syncHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable syncRunnable = this::syncFeed;
     private EventReportUiController reportUiController;
     private ReportMediaController reportMediaController;
     private ReportSubmissionController reportSubmissionController;
@@ -166,9 +168,42 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private boolean followUserCamera = false;
     private boolean hasOpenedMap = false;
     private boolean showWeather = false;
-    private boolean reserveRefreshInFlight = false;
-    private boolean poiRefreshInFlight = false;
-    private boolean hazardRefreshInFlight = false;
+    private boolean syncInFlight = false;
+    private boolean isInForeground = false;
+    private int failedSyncCount = 0;
+
+    // Feed sync callbacks, always delivered on the main thread
+    private final TravelerFeedStore.Listener feedListener = new TravelerFeedStore.Listener() {
+        @Override
+        public void onCachedFeedLoaded(TravelerFeed feed) {
+            // a fresh network result may already be on screen
+            if (reserves.isEmpty()) {
+                applyFeed(feed);
+            }
+        }
+
+        @Override
+        public void onFeedLoaded(TravelerFeed feed) {
+            applyFeed(feed);
+            onSyncSucceeded();
+        }
+
+        @Override
+        public void onFeedUnchanged() {
+            onSyncSucceeded();
+        }
+
+        @Override
+        public void onSyncFailed(Exception exception) {
+            syncInFlight = false;
+            failedSyncCount++;
+            updateServerStatus(false);
+            if (reserves.isEmpty()) {
+                statusText.setText(R.string.status_reserve_load_failed);
+            }
+            scheduleNextSync(retryDelayMillis());
+        }
+    };
 
     // Controller hosts
     private final ReportSubmissionController.Host reportSubmissionHost = new ReportSubmissionController.Host() {
@@ -200,7 +235,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
 
         @Override
         public void reloadHazards() {
-            loadPublishedHazards();
+            syncNow();
         }
 
         @Override
@@ -217,14 +252,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         FusedLocationProviderClient fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
         mapController = new MapController(this);
         weatherController = new WeatherUiController(this, weatherApiClient, executorService);
-        hazardPollingController = new EventPollingController(
-                HAZARD_POLL_INTERVAL_MS,
-                this::loadPublishedHazards
-        );
-        backendRetryController = new EventPollingController(
-                BACKEND_RETRY_INTERVAL_MS,
-                this::retryBackendConnection
-        );
+        feedStore = new TravelerFeedStore(this, reserveApiClient, executorService);
         reportUiController = new EventReportUiController();
         locationController = new LocationController(fusedLocationClient);
         reportSubmissionController = new ReportSubmissionController(
@@ -254,7 +282,24 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
                 : R.string.status_map_unavailable);
         renderHome();
         showScreen(savedInstanceState == null ? SCREEN_HOME : savedInstanceState.getInt(STATE_SCREEN, SCREEN_HOME));
-        loadReserves();
+
+        // show the last saved data right away, then refresh it in onStart
+        feedStore.loadCached(feedListener);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        isInForeground = true;
+        syncNow();
+    }
+
+    // no polling while the app is in the background, to save battery and server load
+    @Override
+    protected void onStop() {
+        super.onStop();
+        isInForeground = false;
+        syncHandler.removeCallbacks(syncRunnable);
     }
 
     @Override
@@ -742,12 +787,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
 
     @Override
     public void refreshData() {
-        if (reserves.isEmpty()) {
-            loadReserves();
-            return;
-        }
-        loadPublishedHazards();
-        loadReservePois();
+        syncNow();
     }
 
     @Override
@@ -834,74 +874,38 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         refreshWeather(false);
     }
 
-    private void loadReserves() {
-        if (reserveRefreshInFlight) {
-            return;
-        }
-        reserveRefreshInFlight = true;
-        executorService.execute(() -> {
-            try {
-                List<Reserve> loadedReserves = reserveApiClient.loadReserves();
-                runOnUiThread(() -> onReservesLoaded(loadedReserves));
-            } catch (Exception exception) {
-                runOnUiThread(() -> {
-                    reserveRefreshInFlight = false;
-                    updateServerStatus(false);
-                    statusText.setText(R.string.status_reserve_load_failed);
-                    backendRetryController.start();
-                });
-            }
-        });
+    // Feed sync
+    private void syncNow() {
+        syncHandler.removeCallbacks(syncRunnable);
+        syncFeed();
     }
 
-    private void loadPublishedHazards() {
-        if (reserves.isEmpty() || hazardRefreshInFlight) {
+    private void syncFeed() {
+        if (syncInFlight) {
             return;
         }
-        hazardRefreshInFlight = true;
-        executorService.execute(() -> {
-            try {
-                List<Event> loadedHazards = reserveApiClient.loadPublishedHazards(reserves);
-                runOnUiThread(() -> onHazardsLoaded(loadedHazards));
-            } catch (Exception exception) {
-                runOnUiThread(() -> {
-                    updateServerStatus(false);
-                    statusText.setText(R.string.status_hazard_load_failed);
-                    hazardRefreshInFlight = false;
-                    backendRetryController.start();
-                });
-            }
-        });
+        syncInFlight = true;
+        feedStore.sync(feedListener);
     }
 
-    private void loadReservePois() {
-        if (reserves.isEmpty() || poiRefreshInFlight) {
-            return;
-        }
-        poiRefreshInFlight = true;
-        executorService.execute(() -> {
-            try {
-                List<Poi> loadedPois = reserveApiClient.loadPois(reserves);
-                runOnUiThread(() -> onPoisLoaded(loadedPois));
-            } catch (Exception exception) {
-                runOnUiThread(() -> {
-                    poiRefreshInFlight = false;
-                    showShortToast(R.string.status_poi_load_failed);
-                });
-            }
-        });
+    private void onSyncSucceeded() {
+        syncInFlight = false;
+        failedSyncCount = 0;
+        updateServerStatus(true);
+        scheduleNextSync(SYNC_INTERVAL_MS);
     }
 
-    private void retryBackendConnection() {
-        if (reserves.isEmpty()) {
-            loadReserves();
-            return;
+    private void scheduleNextSync(long delayMillis) {
+        syncHandler.removeCallbacks(syncRunnable);
+        if (isInForeground) {
+            syncHandler.postDelayed(syncRunnable, delayMillis);
         }
+    }
 
-        loadPublishedHazards();
-        if (allPois.isEmpty()) {
-            loadReservePois();
-        }
+    // waits longer after each failure, so a down server is not flooded with retries
+    private long retryDelayMillis() {
+        int exponent = Math.min(failedSyncCount - 1, 4);
+        return Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS << Math.max(0, exponent));
     }
 
     private void startManualLocationSelection() {
@@ -1107,40 +1111,25 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         }
     }
 
-    private void onReservesLoaded(List<Reserve> loadedReserves) {
-        reserveRefreshInFlight = false;
-        updateServerStatus(true);
+    private void applyFeed(TravelerFeed feed) {
+        long selectedReserveId = getSelectedReserve() == null ? -1L : getSelectedReserve().getId();
+
         reserves.clear();
-        reserves.addAll(loadedReserves);
+        reserves.addAll(feed.getReserves());
+        allHazards.clear();
+        allHazards.addAll(feed.getEvents());
+        allPois.clear();
+        allPois.addAll(feed.getPois());
+
         ArrayAdapter<Reserve> adapter = new ArrayAdapter<>(this, R.layout.item_spinner, reserves);
         adapter.setDropDownViewResource(R.layout.item_spinner);
         reserveSpinner.setAdapter(adapter);
-        refreshMapContent();
-        updateReserveState();
-        statusText.setText(R.string.status_loading_hazards);
-        loadPublishedHazards();
-        loadReservePois();
-    }
+        if (selectedReserveId >= 0) {
+            selectReserveInSpinner(selectedReserveId);
+        }
 
-    private void onPoisLoaded(List<Poi> loadedPois) {
-        poiRefreshInFlight = false;
-        updateServerStatus(true);
-        allPois.clear();
-        allPois.addAll(loadedPois);
-        refreshMapContent();
-        renderHome();
-    }
-
-    private void onHazardsLoaded(List<Event> loadedHazards) {
-        updateServerStatus(true);
-        allHazards.clear();
-        allHazards.addAll(loadedHazards);
-        refreshMapContent();
-        updateReserveState();
         statusText.setText("");
-        hazardRefreshInFlight = false;
-        backendRetryController.stop();
-        hazardPollingController.start();
+        updateReserveState();
     }
 
     private void updateToggleLabels() {
@@ -1393,7 +1382,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void updateServerStatus(Boolean online) {
-        homeController.setServerOnline(online);
+        homeController.setServerOnline(online, feedStore == null ? 0L : feedStore.getLastSyncMillis());
         if (online == null) {
             serverStatusText.setText(R.string.server_status_checking);
             serverStatusText.setTextColor(COLOR_STATUS_CHECKING);
@@ -1475,8 +1464,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        backendRetryController.stop();
-        hazardPollingController.stop();
+        syncHandler.removeCallbacks(syncRunnable);
         if (locationController != null) {
             locationController.stopTracking();
         }
