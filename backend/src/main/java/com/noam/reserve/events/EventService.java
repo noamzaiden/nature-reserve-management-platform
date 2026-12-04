@@ -3,6 +3,7 @@ package com.noam.reserve.events;
 import com.noam.reserve.common.errors.NotFoundException;
 import com.noam.reserve.events.dto.EventRequestDto;
 import com.noam.reserve.events.dto.EventResponseDto;
+import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
 import com.noam.reserve.events.mapper.EventMapper;
 import com.noam.reserve.reserves.Reserve;
@@ -16,10 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
 public class EventService {
+
+    private static final int MAX_CLOSED_HISTORY_DAYS = 365;
 
     private final EventRepository eventRepository;
     private final ReserveRepository reserveRepository;
@@ -74,9 +78,11 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
-    public List<EventResponseDto> getAll() {
+    public List<EventResponseDto> getRecentForCurrentManager(int closedWithinDays) {
         User currentUser = currentUserService.getRequiredUser();
-        return eventRepository.findByReserveManagerId(currentUser.getId()).stream()
+        int days = Math.max(0, Math.min(closedWithinDays, MAX_CLOSED_HISTORY_DAYS));
+        Instant closedSince = Instant.now().minus(days, ChronoUnit.DAYS);
+        return eventRepository.findRecentForManager(currentUser.getId(), EventStatus.CLOSED, closedSince).stream()
                 .map(eventMapper::toDto)
                 .toList();
     }
@@ -90,19 +96,26 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
-    public List<EventResponseDto> getPublishedForTravelers(Long reserveId) {
+    public List<PublicEventDto> getPublishedForTravelers(Long reserveId) {
         Reserve reserve = reserveRepository.findById(reserveId)
                 .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + reserveId));
         if (reserve.getManager() == null) {
             return List.of();
         }
         return eventRepository.findByReserveIdAndPublishedToTravelersTrueAndStatusNot(reserveId, EventStatus.CLOSED).stream()
-                .map(eventMapper::toDto)
+                .map(eventMapper::toPublicDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PublicEventDto> getAllPublishedForTravelers() {
+        return eventRepository.findPublishedOpenForActiveReserves(EventStatus.CLOSED).stream()
+                .map(eventMapper::toPublicDto)
                 .toList();
     }
 
     @Transactional
-    public EventResponseDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
+    public PublicEventDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
         Reserve reserve = reserveRepository.findById(requestDto.getReserveId())
                 .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + requestDto.getReserveId()));
         if (reserve.getManager() == null) {
@@ -136,7 +149,7 @@ public class EventService {
 
         Event savedEvent = eventRepository.save(event);
         createLog(savedEvent, "TRAVELER_REPORT_CREATED", requestDto.getDescription(), null);
-        return eventMapper.toDto(savedEvent);
+        return eventMapper.toPublicDto(savedEvent);
     }
 
     @Transactional
