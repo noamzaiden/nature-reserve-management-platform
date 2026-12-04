@@ -8,6 +8,9 @@ import com.noam.reserve.events.EventPriority;
 import com.noam.reserve.events.EventRepository;
 import com.noam.reserve.events.EventStatus;
 import com.noam.reserve.events.EventType;
+import com.noam.reserve.rangers.Ranger;
+import com.noam.reserve.rangers.RangerRepository;
+import com.noam.reserve.rangers.RangerStatus;
 import com.noam.reserve.requests.ReserveCreationRequest;
 import com.noam.reserve.requests.ReserveCreationRequestRepository;
 import com.noam.reserve.reserves.Area;
@@ -56,6 +59,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final ReservePoiTypeRepository reservePoiTypeRepository;
     private final ReservePoiRepository reservePoiRepository;
     private final ReserveCreationRequestRepository reserveCreationRequestRepository;
+    private final RangerRepository rangerRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbcTemplate;
     private final String demoPassword;
@@ -66,7 +70,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                           ReservePoiService reservePoiService, ReservePoiTypeRepository reservePoiTypeRepository,
                           ReservePoiRepository reservePoiRepository,
                           ReserveCreationRequestRepository reserveCreationRequestRepository,
-                          PasswordEncoder passwordEncoder, JdbcTemplate jdbcTemplate,
+                          RangerRepository rangerRepository, PasswordEncoder passwordEncoder, JdbcTemplate jdbcTemplate,
                           @Value("${app.demo-data.password:ReserveDemo2026!}") String demoPassword) {
         this.userRepository = userRepository;
         this.reserveRepository = reserveRepository;
@@ -76,6 +80,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.reservePoiTypeRepository = reservePoiTypeRepository;
         this.reservePoiRepository = reservePoiRepository;
         this.reserveCreationRequestRepository = reserveCreationRequestRepository;
+        this.rangerRepository = rangerRepository;
         this.passwordEncoder = passwordEncoder;
         this.jdbcTemplate = jdbcTemplate;
         this.demoPassword = demoPassword;
@@ -84,11 +89,16 @@ public class DemoDataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (userRepository.existsByEmailIgnoreCase(MAYA_EMAIL)) {
-            return;
-        }
         now = Instant.now();
+        if (!userRepository.existsByEmailIgnoreCase(MAYA_EMAIL)) {
+            seedManagersAndReserves();
+        }
 
+        // a separate step, so databases loaded before rangers existed get them too
+        seedRangersIfMissing();
+    }
+
+    private void seedManagersAndReserves() {
         User maya = createManager("Maya Levi", MAYA_EMAIL);
         User daniel = createManager("Daniel Cohen", DANIEL_EMAIL);
         User noa = createManager("Noa Ben-David", NOA_EMAIL);
@@ -106,6 +116,29 @@ public class DemoDataSeeder implements ApplicationRunner {
                 "I lead the volunteer ranger team at Tel Dan and can take over daily hazard reporting.", 180);
 
         log.info("Demo data loaded. Manager accounts use the password from app.demo-data.password.");
+    }
+
+    private void seedRangersIfMissing() {
+        Reserve carmel = reserveRepository.findByNameIgnoreCase("Mount Carmel Nature Reserve").orElse(null);
+        if (carmel == null || carmel.getManager() == null || rangerRepository.existsByReserveId(carmel.getId())) {
+            return;
+        }
+        Reserve haiBarCarmel = reserveRepository.findByNameIgnoreCase("Hai-Bar Carmel Nature Reserve").orElseThrow();
+        Reserve einGedi = reserveRepository.findByNameIgnoreCase("Ein Gedi Nature Reserve").orElseThrow();
+        Reserve ramon = reserveRepository.findByNameIgnoreCase("Makhtesh Ramon Nature Reserve").orElseThrow();
+
+        Ranger yossi = ranger(carmel, "Yossi Mizrahi", "0500000101", "Fire team lead", RangerStatus.ON_ASSIGNMENT, 110);
+        ranger(carmel, "Dana Peretz", "0500000102", null, RangerStatus.AVAILABLE, 45);
+        ranger(carmel, "Amir Haddad", "0500000103", "Fixing the fence at the north gate", RangerStatus.BUSY, 70);
+        ranger(carmel, "Lior Ben-Ami", "0500000104", "Night shift this week", RangerStatus.OFF_DUTY, 600);
+        ranger(haiBarCarmel, "Shira Katz", "0500000105", "Certified for wildlife handling", RangerStatus.AVAILABLE, 90);
+        Ranger eitan = ranger(einGedi, "Eitan Golan", "0500000106", "Paramedic", RangerStatus.ON_ASSIGNMENT, 12);
+        ranger(einGedi, "Rotem Levi", "0500000107", null, RangerStatus.AVAILABLE, 30);
+        ranger(ramon, "Omri Shapira", "0500000108", null, RangerStatus.OFF_DUTY, 900);
+
+        assignOpenEvent(carmel, EventType.FIRE, yossi, 100);
+        assignOpenEvent(einGedi, EventType.MEDICAL, eitan, 12);
+        log.info("Demo rangers loaded.");
     }
 
     // Reserve content
@@ -171,6 +204,25 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     // Helper methods
+    private Ranger ranger(Reserve reserve, String fullName, String phone, String notes, RangerStatus status,
+                          long statusAgeMinutes) {
+        Ranger ranger = rangerRepository.saveAndFlush(new Ranger(reserve, fullName, phone, notes, status));
+        jdbcTemplate.update("UPDATE rangers SET status_updated_at = ? WHERE id = ?",
+                Timestamp.from(minutesAgo(statusAgeMinutes)), ranger.getId());
+        return ranger;
+    }
+
+    // set through SQL so the event's own timestamps stay as they are
+    private void assignOpenEvent(Reserve reserve, EventType type, Ranger ranger, long ageMinutes) {
+        eventRepository.findByReserveId(reserve.getId()).stream()
+                .filter(event -> event.getType() == type && event.getStatus() != EventStatus.CLOSED)
+                .findFirst()
+                .ifPresent(event -> {
+                    jdbcTemplate.update("UPDATE events SET assigned_ranger_id = ? WHERE id = ?", ranger.getId(), event.getId());
+                    addLog(event, "RANGER_ASSIGNED", ranger.getFullName(), reserve.getManager(), minutesAgo(ageMinutes));
+                });
+    }
+
     private User createManager(String name, String email) {
         User user = new User();
         user.setName(name);
