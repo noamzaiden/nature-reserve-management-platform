@@ -226,6 +226,8 @@ export default function GoogleReserveMap({ center, zoom, fitBounds, restrictToBo
       fill.setMap(null)
       border.setMap(null)
     }
+    // the signature holds the rectangle's values, so a new object with the same values does not redraw
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maps, rectangleSignature])
 
   useEffect(() => {

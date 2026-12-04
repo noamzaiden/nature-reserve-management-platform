@@ -57,6 +57,7 @@ export default function EventDrawer({ event, rangers, onClose, onEventUpdated, o
   const [isEditing, setEditing] = useState(false)
   const [draft, setDraft] = useState({ type: event.type, description: event.description || '' })
   const [isSaving, setSaving] = useState(false)
+  const [historyVersion, setHistoryVersion] = useState(0)
 
   // reload the history after every change and whenever someone else updates the event
   useEffect(() => {
