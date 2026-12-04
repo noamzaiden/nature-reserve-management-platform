@@ -26,7 +26,8 @@ public class EventResponseDto {
     private boolean publishedToTravelers;
     private Double latitude;
     private Double longitude;
-    private Long assignedUserId;
+    private Long assignedRangerId;
+    private String assignedRangerName;
     private Instant createdAt;
     private Instant updatedAt;
     private Instant closedAt;
@@ -37,7 +38,7 @@ public class EventResponseDto {
 
     public EventResponseDto(Long id, Long reserveId, String reserveName, EventPriority priority, EventStatus status, EventType type,
                             EventOrigin origin, String description, String reporterName, boolean publishedToTravelers,
-                            Double latitude, Double longitude, Long assignedUserId,
+                            Double latitude, Double longitude, Long assignedRangerId, String assignedRangerName,
                             Instant createdAt, Instant updatedAt, Instant closedAt,
                             List<EventMediaDto> media) {
         this.id = id;
@@ -52,7 +53,8 @@ public class EventResponseDto {
         this.publishedToTravelers = publishedToTravelers;
         this.latitude = latitude;
         this.longitude = longitude;
-        this.assignedUserId = assignedUserId;
+        this.assignedRangerId = assignedRangerId;
+        this.assignedRangerName = assignedRangerName;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.closedAt = closedAt;
@@ -76,7 +78,8 @@ public class EventResponseDto {
                 && publishedToTravelers == that.publishedToTravelers
                 && Objects.equals(latitude, that.latitude)
                 && Objects.equals(longitude, that.longitude)
-                && Objects.equals(assignedUserId, that.assignedUserId)
+                && Objects.equals(assignedRangerId, that.assignedRangerId)
+                && Objects.equals(assignedRangerName, that.assignedRangerName)
                 && Objects.equals(createdAt, that.createdAt)
                 && Objects.equals(updatedAt, that.updatedAt)
                 && Objects.equals(closedAt, that.closedAt)
@@ -86,7 +89,7 @@ public class EventResponseDto {
     @Override
     public int hashCode() {
         return Objects.hash(id, reserveId, reserveName, priority, status, type, origin, description, reporterName,
-                publishedToTravelers, latitude, longitude, assignedUserId, createdAt, updatedAt, closedAt, media);
+                publishedToTravelers, latitude, longitude, assignedRangerId, assignedRangerName, createdAt, updatedAt, closedAt, media);
     }
 
     @Override
@@ -104,7 +107,8 @@ public class EventResponseDto {
                 ", publishedToTravelers=" + publishedToTravelers +
                 ", latitude=" + latitude +
                 ", longitude=" + longitude +
-                ", assignedUserId=" + assignedUserId +
+                ", assignedRangerId=" + assignedRangerId +
+                ", assignedRangerName='" + assignedRangerName + '\'' +
                 ", createdAt=" + createdAt +
                 ", updatedAt=" + updatedAt +
                 ", closedAt=" + closedAt +

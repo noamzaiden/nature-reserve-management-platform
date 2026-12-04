@@ -121,8 +121,7 @@ class EventWorkflowTests {
                 "Fallen branch",
                 reserve.getCenterLatitude(),
                 reserve.getCenterLongitude(),
-                false,
-                null
+                false
         );
         return eventService.create(request);
     }

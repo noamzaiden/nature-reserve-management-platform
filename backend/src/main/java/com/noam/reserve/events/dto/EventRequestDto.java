@@ -43,13 +43,11 @@ public class EventRequestDto {
 
     private Boolean publishedToTravelers;
 
-    private Long assignedUserId;
-
     public EventRequestDto() {
     }
 
     public EventRequestDto(Long reserveId, EventPriority priority, EventStatus status, EventType type,
-                           String description, Double latitude, Double longitude, Boolean publishedToTravelers, Long assignedUserId) {
+                           String description, Double latitude, Double longitude, Boolean publishedToTravelers) {
         this.reserveId = reserveId;
         this.priority = priority;
         this.status = status;
@@ -58,7 +56,6 @@ public class EventRequestDto {
         this.latitude = latitude;
         this.longitude = longitude;
         this.publishedToTravelers = publishedToTravelers;
-        this.assignedUserId = assignedUserId;
     }
 
     @Override
@@ -73,13 +70,12 @@ public class EventRequestDto {
                 && Objects.equals(description, that.description)
                 && Objects.equals(latitude, that.latitude)
                 && Objects.equals(longitude, that.longitude)
-                && Objects.equals(publishedToTravelers, that.publishedToTravelers)
-                && Objects.equals(assignedUserId, that.assignedUserId);
+                && Objects.equals(publishedToTravelers, that.publishedToTravelers);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(reserveId, priority, status, type, description, latitude, longitude, publishedToTravelers, assignedUserId);
+        return Objects.hash(reserveId, priority, status, type, description, latitude, longitude, publishedToTravelers);
     }
 
     @Override
@@ -93,7 +89,6 @@ public class EventRequestDto {
                 ", latitude=" + latitude +
                 ", longitude=" + longitude +
                 ", publishedToTravelers=" + publishedToTravelers +
-                ", assignedUserId=" + assignedUserId +
                 '}';
     }
 }

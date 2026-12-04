@@ -66,7 +66,7 @@ class TravelerFeedTests extends AbstractHttpTest {
 
         assertEquals(200, response.statusCode());
         assertFalse(response.body().contains("reporterName"));
-        assertFalse(response.body().contains("assignedUserId"));
+        assertFalse(response.body().contains("assignedRanger"));
     }
 
     @Test

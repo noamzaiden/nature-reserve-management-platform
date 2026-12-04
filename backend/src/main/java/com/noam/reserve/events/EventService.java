@@ -12,7 +12,6 @@ import com.noam.reserve.reserves.Reserve;
 import com.noam.reserve.reserves.ReserveRepository;
 import com.noam.reserve.security.CurrentUserService;
 import com.noam.reserve.users.User;
-import com.noam.reserve.users.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,19 +29,17 @@ public class EventService {
 
     private final EventRepository eventRepository;
     private final ReserveRepository reserveRepository;
-    private final UserRepository userRepository;
     private final EventMapper eventMapper;
     private final EventLogRepository eventLogRepository;
     private final CurrentUserService currentUserService;
     private final TravelerMediaStorageService travelerMediaStorageService;
 
-    public EventService(EventRepository eventRepository, ReserveRepository reserveRepository, UserRepository userRepository,
+    public EventService(EventRepository eventRepository, ReserveRepository reserveRepository,
                         EventMapper eventMapper, EventLogRepository eventLogRepository,
                         CurrentUserService currentUserService,
                         TravelerMediaStorageService travelerMediaStorageService) {
         this.eventRepository = eventRepository;
         this.reserveRepository = reserveRepository;
-        this.userRepository = userRepository;
         this.eventMapper = eventMapper;
         this.eventLogRepository = eventLogRepository;
         this.currentUserService = currentUserService;
@@ -61,12 +58,6 @@ public class EventService {
         event.setReserve(reserve);
         event.setOrigin(EventOrigin.MANAGER);
         event.setPublishedToTravelers(Boolean.TRUE.equals(requestDto.getPublishedToTravelers()));
-
-        if (requestDto.getAssignedUserId() != null) {
-            User assignedUser = userRepository.findById(requestDto.getAssignedUserId())
-                    .orElseThrow(() -> new NotFoundException("User not found with id: " + requestDto.getAssignedUserId()));
-            event.setAssignedUser(assignedUser);
-        }
 
         Event savedEvent = eventRepository.save(event);
         createLog(savedEvent, "EVENT_CREATED", requestDto.getDescription(), currentUserEntity());
