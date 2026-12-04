@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import GoogleReserveMap from './GoogleReserveMap'
-import { controlMapMarkers } from './manager/ManagerWorkspace'
-
-const hasCoordinates = (item) => typeof item.latitude === 'number' && typeof item.longitude === 'number'
+import GoogleReserveMap from '../components/GoogleReserveMap'
+import { hasCoordinates } from '../lib/geo'
+import { eventAndPoiMarkers } from '../lib/mapMarkers'
 
 export default function AdminReserveMap({ reserve, center, bounds, pois, events, filters, onFiltersChange, reserveMarker }) {
   const [mapLocked, setMapLocked] = useState(false)
@@ -10,7 +9,7 @@ export default function AdminReserveMap({ reserve, center, bounds, pois, events,
 
   const visiblePois = mapDisplay.showPois ? pois : []
   const visibleEvents = mapDisplay.showEvents ? events : []
-  const markers = controlMapMarkers(visiblePois, visibleEvents, null)
+  const markers = eventAndPoiMarkers(visiblePois, visibleEvents, null)
 
   // inactive reserves have no events or POIs, so keep their location visible
   if (!reserve.active) {
