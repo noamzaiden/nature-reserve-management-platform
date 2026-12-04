@@ -1,43 +1,41 @@
 # Backend Block Diagram
 
-This document explains the current Spring Boot backend structure at a component level.
+This document explains the Spring Boot backend at a component level.
 
-Draw.io source:
-
-- [backend_block_diagram.drawio](./backend_block_diagram.drawio)
+Draw.io source: [backend_block_diagram.drawio](./backend_block_diagram.drawio)
 
 Related docs:
 
-- [Backend README](../backend/README.md)
 - [Database Block Diagram](./database-block-diagram.md)
 - [System Architecture Planning Document](./system-architecture-planning.md)
 
-## Backend Block Diagram
+## Block Diagram
 
 ```mermaid
 flowchart TB
-    Web[Web app<br/>admin and manager traffic]
+    Web[Web dashboard<br/>admin and manager traffic]
     Mobile[Android traveler app<br/>public traffic]
 
-    Security[Security and identity<br/>SecurityConfig<br/>JwtAuthenticationFilter<br/>JwtService<br/>CurrentUserService]
+    Edge[Request filters<br/>CORS<br/>RateLimitFilter<br/>JwtAuthenticationFilter<br/>ShallowEtagHeaderFilter on /api/public]
 
     StaffApi[Authenticated controllers<br/>AuthController<br/>AdminController<br/>ReserveController<br/>ReservePoiController<br/>EventController<br/>ReserveCreationRequestController]
 
     PublicApi[Public traveler controller<br/>PublicTravelerController]
 
-    Services[Business services<br/>AuthService<br/>AdminService<br/>ReserveService<br/>ReservePoiService<br/>EventService<br/>ReserveCreationRequestService]
+    Services[Business services<br/>AuthService / AdminService<br/>ReserveService / ReservePoiService<br/>EventService / TravelerFeedService<br/>ReserveCreationRequestService]
 
-    Support[Support components<br/>EventMapper<br/>ReserveMapper<br/>GlobalExceptionHandler]
+    Support[Support<br/>EventMapper / ReserveMapper<br/>GlobalExceptionHandler<br/>CurrentUserService]
 
-    Repositories[Repositories<br/>UserRepository<br/>ReserveRepository<br/>EventRepository<br/>EventLogRepository<br/>ReserveCreationRequestRepository<br/>ReservePoiRepository<br/>ReservePoiTypeRepository]
+    Repositories[Spring Data repositories]
 
-    Media[(uploads/traveler-media)]
-    Catalog[Catalog bootstrap<br/>ReserveCatalogSeeder<br/>IsraeliNatureReserveLookupService<br/>israeli-nature-reserves.json]
-    Db[(PostgreSQL)]
+    Media[(Traveler media volume)]
+    Startup[Startup runners<br/>ReserveCatalogSeeder<br/>AdminPasswordInitializer<br/>DemoDataSeeder - optional]
+    Db[(PostgreSQL<br/>Flyway migrations)]
 
-    Web --> Security
-    Security --> StaffApi
-    Mobile --> PublicApi
+    Web --> Edge
+    Mobile --> Edge
+    Edge --> StaffApi
+    Edge --> PublicApi
 
     StaffApi --> Services
     PublicApi --> Services
@@ -46,41 +44,36 @@ flowchart TB
     Services --> Support
     Services --> Repositories
     Services --> Media
-    Services --> Catalog
 
     Repositories --> Db
-    Catalog --> Db
+    Startup --> Db
 ```
 
 ## How To Read The Diagram
 
-- Authenticated staff traffic from the web app passes through the JWT security boundary before it reaches the protected controllers.
-- Public traveler traffic enters through `PublicTravelerController`, which exposes read-only reserve data plus traveler report and media endpoints.
-- Controllers stay thin and delegate nearly all business rules to the service layer.
-- Services handle reserve access checks, role checks, coordinate validation, event lifecycle changes, POI management, and reserve request workflows.
-- Repositories are the persistence boundary for PostgreSQL.
-- Traveler attachments are stored outside the database in `uploads/traveler-media`.
-- Reserve catalog seeding is a startup concern fed by `israeli-nature-reserves.json`.
+- Every request passes the filter chain first. Sign-in, sign-up, and report submission are rate limited per client. Staff requests carry a JWT. Public read endpoints get an ETag, so unchanged responses come back as `304 Not Modified`.
+- Controllers stay thin and delegate business rules to services.
+- Services enforce role and reserve-ownership checks, keep coordinates inside the reserve boundary, record an audit entry for every event change, and map entities to DTOs.
+- Repositories use entity graphs and grouped queries, so lists load in a fixed number of queries instead of one per row.
+- Traveler photos and videos are stored on a volume, not in the database.
+- On startup the reserve catalog is seeded from `israeli-nature-reserves.json`, the admin password can be set from `ADMIN_BOOTSTRAP_PASSWORD`, and sample data can be loaded with `DEMO_DATA_ENABLED=true`.
 
 ## Main Request Paths
 
-### Staff Authenticated Flow
+### Staff
 
-1. The web app sends a login request or a bearer token.
-2. `JwtAuthenticationFilter` resolves the token into a `UserPrincipal`.
-3. Controllers call services.
-4. Services use `CurrentUserService` plus repositories to enforce admin and manager access rules.
-5. DTO mappers shape the response back to the web app.
+1. The dashboard signs in through `/api/auth/login` and sends the JWT on every request.
+2. `JwtAuthenticationFilter` turns the token into a `UserPrincipal`.
+3. Services use `CurrentUserService` to check the role and that the manager owns the reserve.
+4. Event changes (`/api/events/{id}`, `/status`, `/priority`, `/publish`) are written to `event_logs`, which `/api/events/{id}/history` returns.
 
-### Traveler Public Flow
+### Traveler
 
-1. The Android app calls `/api/public/reserves`, `/api/public/events`, `/api/public/reserves/{id}/pois`, or `/api/public/reports`.
-2. `PublicTravelerController` delegates into the same reserve, POI, and event services used elsewhere.
-3. Traveler report attachments are saved to local media storage and linked through `event_media`.
-4. The resulting event becomes visible to managers in the web dashboard.
+1. The app polls `GET /api/public/feed` with `If-None-Match`. The response holds active reserves, published open events, and POIs, built with three queries.
+2. When nothing changed, the ETag filter answers `304` with an empty body.
+3. Reports go to `POST /api/public/reports` as multipart form data. Attachments are type-checked, stored under random names, and served from `/api/public/media/{name}` with a one-year cache.
+4. Public payloads use `PublicEventDto`, which leaves out reporter names and staff assignments.
 
-## Notes
+## Error Handling
 
-- Security is mostly endpoint-level plus service-level. Public routes are explicitly opened in `SecurityConfig`.
-- `EventService` and `ReservePoiService` both validate that coordinates stay inside the selected reserve boundary.
-- `GlobalExceptionHandler` keeps error responses consistent across controllers.
+`GlobalExceptionHandler` returns the same JSON shape for every failure (`timestamp`, `status`, `error`, `message`, `path`, and `validationErrors` when relevant): 400 for bad input, 401 and 403 for access, 404, 409 for conflicts, 413 for oversized uploads, 429 from the rate limiter, and 500 for unexpected errors, which are logged on the server only.

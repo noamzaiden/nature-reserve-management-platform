@@ -1,5 +1,7 @@
 # Mobile App Architecture and Planning Document
 
+> This is the original planning document. For the current design, see [Android App Block Diagram](./android-app-block-diagram.md).
+
 This document is a code-accurate planning and architecture reference for the Android `mobile-app` module only.
 
 Companion docs:

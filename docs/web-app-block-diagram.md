@@ -1,82 +1,75 @@
 # Web App Block Diagram
 
-This document explains the current React dashboard structure in the `web-app` module.
+This document explains the React dashboard in the `web-app` module.
 
-Draw.io source:
-
-- [web_app_block_diagram.drawio](./web_app_block_diagram.drawio)
+Draw.io source: [web_app_block_diagram.drawio](./web_app_block_diagram.drawio)
 
 Related docs:
 
-- [Web App README](../web-app/README.md)
 - [Backend Block Diagram](./backend-block-diagram.md)
 - [System Architecture Planning Document](./system-architecture-planning.md)
 
-## Web App Block Diagram
+## Block Diagram
 
 ```mermaid
 flowchart TB
     Admin[Administrator]
-    Manager[Reserve Manager]
+    Manager[Reserve manager]
 
-    Bootstrap[main.jsx<br/>React root + global CSS]
+    App[App.jsx<br/>session, token expiry, role switch]
+    Login[auth/LoginPage]
+    AdminConsole[admin/AdminConsole<br/>catalog, requests, reserve detail]
+    Workspace[manager/ManagerWorkspace<br/>overview, reserves, control center,<br/>requests, event drawer]
 
-    AppShell[App.jsx<br/>token state, auth screens,<br/>admin console, API orchestration]
+    Hooks[Data hooks<br/>useManagerData - 30 s live refresh<br/>useReservePois - per open reserve<br/>usePolling / useDebouncedValue]
+    UI[components/<br/>AppShell, ui primitives, Drawer,<br/>Toasts, Icon, GoogleReserveMap]
+    Api[api/<br/>axios client + endpoint functions]
 
-    ManagerWorkspace[ManagerWorkspace.jsx<br/>overview, active reserves,<br/>control center, requests, notifications]
+    Backend[Spring Boot API]
+    Maps[Google Maps JavaScript API]
 
-    BrowserState[Browser state<br/>localStorage token<br/>React state and derived summaries]
+    Admin --> App
+    Manager --> App
+    App --> Login
+    App --> AdminConsole
+    App --> Workspace
 
-    Integrations[Shared integrations<br/>Axios API calls<br/>Google Maps component]
+    AdminConsole --> UI
+    Workspace --> UI
+    Workspace --> Hooks
+    AdminConsole --> Api
+    Hooks --> Api
 
-    Backend[Spring Boot backend]
-    MapTiles[Google Maps JavaScript API]
-
-    Admin --> AppShell
-    Manager --> AppShell
-    Bootstrap --> AppShell
-
-    AppShell --> BrowserState
-    AppShell --> ManagerWorkspace
-    AppShell --> Integrations
-
-    ManagerWorkspace --> BrowserState
-    ManagerWorkspace --> Integrations
-
-    Integrations --> Backend
-    Integrations --> MapTiles
+    Api --> Backend
+    UI --> Maps
 ```
 
 ## How To Read The Diagram
 
-- `main.jsx` is only the bootstrap layer. It mounts `App.jsx` and loads the shared stylesheet.
-- `App.jsx` is the top-level coordinator. It owns token storage, login and signup forms, admin dashboard data loading, and the role switch into the manager workspace.
-- `ManagerWorkspace.jsx` contains the manager-specific experience: reserve overview, reserve control center, request history, notifications, event updates, and POI tools.
-- Browser state is a mix of `localStorage` and large React state trees rather than a dedicated global store.
-- Axios and `GoogleReserveMap` act as the two main integration boundaries.
+- `App.jsx` only manages the session: it keeps the token, signs out when the token expires or the API answers 401, loads the profile, and shows the admin console or the manager workspace.
+- `api/client.js` is the single integration point with the backend. It adds the token, applies a timeout, and turns any failure into a readable message. `api/endpoints.js` groups the calls by area.
+- Each console owns its data. The manager workspace loads reserves, events, and requests once, refreshes events and requests every 30 seconds while the tab is visible, and updates items in place after each change.
+- POIs and POI types load only for the reserve that is open in the control center.
+- `components/` holds the design system (`styles.css` tokens plus shared components), so pages stay focused on their own logic.
 
-## Main UI Flows
+## Main Flows
 
-### Authentication And Role Selection
+### Sign in and role selection
 
-1. `App.jsx` reads the JWT from `localStorage`.
-2. It calls `/api/auth/me` to resolve the current profile.
-3. Admins stay in the admin console inside `App.jsx`.
-4. Managers are routed into `ManagerWorkspace.jsx`.
+1. `LoginPage` posts to `/api/auth/login` or `/api/auth/signup` and stores the returned token.
+2. `App.jsx` calls `/api/auth/me` and routes administrators to `AdminConsole` and managers to `ManagerWorkspace`.
 
-### Admin Console Flow
+### Manager control center
 
-- Admin filters, assignment forms, reserve detail loading, and the admin map all stay inside `App.jsx`.
-- The admin area calls `/api/admin/*` and `/api/auth/me`.
+1. The map shows the reserve boundary, events, and places, with layer and filter controls.
+2. Choosing **+ Event** or **+ Place** and clicking inside the boundary opens a short form at that point.
+3. Clicking an event opens the drawer, which changes status, priority, and visibility, edits the text, shows attachments, and lists the change history.
 
-### Manager Operations Flow
+### Administrator
 
-- `ManagerWorkspace.jsx` receives reserves, events, POIs, POI types, and request data as props.
-- The control center combines forms, filters, notifications, and a Google map for event and POI work.
-- Manager actions call `/api/reserves/*`, `/api/events/*`, and `/api/reserve-requests/*`.
+- The catalog filters reserves on the server (search is debounced) and shows a table or a map.
+- Access requests are approved by picking a reserve, which assigns it to the requesting manager.
 
-## Notes
+## Deployment
 
-- The app does not use a dedicated client-side router today. Screen changes are mostly state-driven.
-- There is no separate frontend API service module yet. Axios calls are made directly inside the main components.
-- Both the admin and manager experiences share the same backend base URL and the same browser token storage pattern.
+In Docker, nginx serves the built files and proxies `/api` to the backend, so the dashboard and API share one origin. In development, Vite serves the app on port 5173 and `VITE_API_BASE_URL` points to the backend.
