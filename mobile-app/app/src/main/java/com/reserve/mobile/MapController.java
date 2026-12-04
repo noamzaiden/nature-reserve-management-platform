@@ -44,6 +44,8 @@ public class MapController {
     private GoogleMap googleMap;
     private boolean showingPois = true;
     private boolean showingHazards = true;
+    private LatLng taskLocation;
+    private String taskTitle;
 
     public MapController(Context context) {
         this.context = context;
@@ -71,6 +73,12 @@ public class MapController {
         this.showingHazards = showingHazards;
     }
 
+    // the signed-in ranger's current report stays pinned on the map until it is finished
+    public void setTaskLocation(LatLng location, String title) {
+        this.taskLocation = location;
+        this.taskTitle = title;
+    }
+
     @SuppressLint("MissingPermission")
     public void refresh(List<Reserve> reserves, List<Poi> pois, List<Event> hazards,
                         Reserve focusReserve, boolean hasLocationPermission) {
@@ -94,6 +102,13 @@ public class MapController {
             for (Event hazard : hazards) {
                 drawAlert(hazard);
             }
+        }
+        if (taskLocation != null) {
+            googleMap.addMarker(new MarkerOptions()
+                    .position(taskLocation)
+                    .title(taskTitle)
+                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE))
+                    .zIndex(20f));
         }
     }
 

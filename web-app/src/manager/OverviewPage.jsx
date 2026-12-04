@@ -14,7 +14,7 @@ function greeting() {
 export default function OverviewPage({ profile, isLoading, reserveSummaries, events, rangers, headerActions, onOpenReserve, onOpenEvent, onOpenRequests }) {
   const firstName = profile.name.split(' ')[0]
   const activeEvents = events.filter((event) => event.status !== 'CLOSED')
-  const unassigned = activeEvents.filter((event) => !event.assignedRangerId)
+  const unassigned = activeEvents.filter((event) => !['PENDING', 'ACCEPTED'].includes(event.assignment?.status))
   const availableRangers = rangers.filter((ranger) => ranger.status === 'AVAILABLE')
   const attention = eventsNeedingAttention(events).slice(0, ATTENTION_LIMIT)
 

@@ -33,7 +33,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Claims claims = jwtService.parseToken(token);
                 String role = (String) claims.get("role");
                 Long userId = Long.valueOf(String.valueOf(claims.get("userId")));
-                UserPrincipal principal = new UserPrincipal(userId, claims.getSubject(), role);
+                Object tokenVersion = claims.get("tv");
+                int version = tokenVersion == null ? 0 : Integer.parseInt(String.valueOf(tokenVersion));
+                UserPrincipal principal = new UserPrincipal(userId, claims.getSubject(), role, version);
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         principal,
                         null,

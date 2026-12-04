@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { managerApi } from '../api/endpoints'
 import AppShell from '../components/AppShell'
@@ -19,8 +19,8 @@ const seenAlertsKey = (email) => `manager-seen-alerts-${email}`
 export default function ManagerWorkspace({ profile, onSignOut }) {
   const toast = useToast()
   const {
-    reserves, events, requests, suggestions, rangers, isLoading, loadError, lastUpdated,
-    reload, replaceEvent, addEvent, addRequest, reloadRangers, saveRanger, removeRanger
+    reserves, events, requests, suggestions, rangers, inbox, isLoading, loadError, lastUpdated,
+    reload, replaceEvent, addEvent, addRequest, reloadRangers, saveRanger, removeRanger, markNotificationsRead
   } = useManagerData()
   const [page, setPage] = useState('overview')
   const [selectedReserveId, setSelectedReserveId] = useState(null)
@@ -28,7 +28,21 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
   const [seenIds, setSeenIds] = useState(() => JSON.parse(localStorage.getItem(seenAlertsKey(profile.email)) || '[]'))
 
   const reserveSummaries = useMemo(() => buildReserveSummaries(reserves, events), [reserves, events])
-  const notifications = useMemo(() => buildNotifications(events, requests), [events, requests])
+  // what rangers did (accepted, declined, finished) comes first, then items derived from events and requests
+  const notifications = useMemo(() => {
+    const serverItems = inbox.items.map((item) => ({
+      id: `n-${item.id}`,
+      serverId: item.id,
+      read: item.read,
+      title: item.title,
+      body: item.body || '',
+      eventId: item.eventId,
+      createdAt: item.createdAt
+    }))
+    return [...serverItems, ...buildNotifications(events, requests)]
+      .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
+  }, [inbox, events, requests])
+  const announcedIds = useRef(null)
   const selectedReserve = reserveSummaries.find((reserve) => reserve.id === selectedReserveId) || reserveSummaries[0] || null
   const openEvent = events.find((event) => event.id === openEventId) || null
   const openRequestCount = requests.filter((request) => request.status === 'OPEN').length
@@ -37,6 +51,19 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
   useEffect(() => {
     localStorage.setItem(seenAlertsKey(profile.email), JSON.stringify(seenIds))
   }, [profile.email, seenIds])
+
+  // a ranger's answer pops up as soon as it arrives, not only in the bell;
+  // what was already waiting at sign-in stays in the bell
+  useEffect(() => {
+    if (!lastUpdated) {
+      return
+    }
+    const unread = inbox.items.filter((item) => !item.read)
+    if (announcedIds.current !== null) {
+      unread.filter((item) => !announcedIds.current.has(item.id)).forEach((item) => toast.info(item.title))
+    }
+    announcedIds.current = new Set(inbox.items.map((item) => item.id))
+  }, [inbox, lastUpdated, toast])
 
   function openReserve(reserveId) {
     setSelectedReserveId(reserveId)
@@ -57,7 +84,13 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
   }
 
   function openNotification(item) {
-    setSeenIds((current) => current.includes(item.id) ? current : [...current, item.id])
+    if (item.serverId) {
+      if (!item.read) {
+        markNotificationsRead([item.serverId])
+      }
+    } else {
+      setSeenIds((current) => current.includes(item.id) ? current : [...current, item.id])
+    }
     if (item.eventId) {
       const event = events.find((candidate) => candidate.id === item.eventId)
       if (event) {
@@ -97,7 +130,7 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
   const headerActions = (
     <>
       <LiveStatus lastUpdated={lastUpdated} isOffline={Boolean(loadError)} onRefresh={refresh} />
-      <NotificationsButton notifications={notifications} seenIds={seenIds} onOpenItem={openNotification} onMarkAllRead={() => setSeenIds(notifications.map((item) => item.id))} />
+      <NotificationsButton notifications={notifications} seenIds={seenIds} onOpenItem={openNotification} onMarkAllRead={() => { setSeenIds(notifications.map((item) => item.id)); markNotificationsRead() }} />
     </>
   )
 

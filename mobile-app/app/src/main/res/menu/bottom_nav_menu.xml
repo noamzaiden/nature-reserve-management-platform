@@ -4,4 +4,6 @@
     <item android:id="@+id/nav_alerts" android:icon="@drawable/ic_bell" android:title="@string/nav_alerts" />
     <item android:id="@+id/nav_map" android:icon="@drawable/ic_nav_map" android:title="@string/nav_map" />
     <item android:id="@+id/nav_reserves" android:icon="@drawable/ic_brand" android:title="@string/nav_reserves" />
+    <!-- shown only while a ranger is signed in -->
+    <item android:id="@+id/nav_duty" android:icon="@drawable/ic_duty" android:title="@string/nav_duty" android:visible="false" />
 </menu>

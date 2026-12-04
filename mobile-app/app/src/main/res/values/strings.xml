@@ -83,7 +83,7 @@
     <string name="report_requires_reserve">Please choose a reserve.</string>
     <string name="report_requires_description">Add a short description.</string>
     <string name="report_requires_location">We need a location. Wait a moment, or choose a place on the map.</string>
-    <string name="report_sent_toast">Thank you. Your report was sent to the reserve team.</string>
+    <string name="report_sent_toast">Thank you. Follow your report under Your reports on Today.</string>
     <string name="report_pick_location">Please choose the reserve and the place of the problem.</string>
     <string name="report_location_waiting">Waiting for your location...</string>
     <string name="report_location_ready">Location: %1$.5f, %2$.5f</string>
@@ -221,8 +221,15 @@
     <string name="level_high">High risk</string>
     <string name="level_medium">Caution</string>
     <string name="level_low">Advisory</string>
-    <string name="status_open">Reported</string>
-    <string name="status_in_progress">Being handled</string>
+    <string name="report_status_open">Not handled yet</string>
+    <string name="report_status_in_progress">Being handled</string>
+    <string name="report_status_handled">Handled</string>
+    <string name="detail_status_meta">%1$s · %2$s · reported %3$s</string>
+    <string name="my_reports_title">Your reports</string>
+    <string name="my_reports_hint">Only this phone sees them. They are kept for 30 days.</string>
+    <string name="my_report_sent">Sent %1$s</string>
+    <string name="alerts_resolved_title">Handled in the last day</string>
+    <string name="alerts_resolved_hint">Reports the reserve team has already dealt with.</string>
     <string name="today_inside">You are in</string>
     <string name="today_outside">Closest reserve</string>
     <string name="today_no_location">Your location</string>
@@ -272,9 +279,9 @@
     <string name="alerts_empty">No alerts match these filters.</string>
     <string name="alerts_clear">Clear filters</string>
     <string name="time_now">Just now</string>
-    <string name="time_minutes">%1$d min ago</string>
-    <string name="time_hours">%1$d h ago</string>
-    <string name="time_days">%1$d d ago</string>
+    <string name="time_minutes">%1$d min ago</string>
+    <string name="time_hours">%1$d h ago</string>
+    <string name="time_days">%1$d d ago</string>
     <string name="walk_minutes">%1$d min walk</string>
     <string name="walk_hours">%1$d h %2$d min walk</string>
     <string name="detail_no_description">No additional details were provided.</string>
@@ -300,4 +307,97 @@
     <string name="essential_ranger">Rangers</string>
     <string name="essential_viewpoint">Viewpoint</string>
     <string name="essential_picnic">Picnic</string>
+
+    <!-- Ranger sign-in -->
+    <string name="ranger_sign_in_title">Ranger sign-in</string>
+    <string name="ranger_sign_in_intro">Get report assignments from your reserve manager and let them know when you are available.</string>
+    <string name="ranger_sign_in_email">Email</string>
+    <string name="ranger_sign_in_password">Password</string>
+    <string name="ranger_sign_in_button">Sign in and start shift</string>
+    <string name="ranger_sign_in_help">Your reserve manager creates your account and can reset your password. Visitors do not need to sign in to use the app.</string>
+    <string name="ranger_sign_in_bad_email">Enter the email your manager gave you.</string>
+    <string name="ranger_sign_in_no_password">Enter your password.</string>
+    <string name="ranger_sign_in_wrong">The email or password is wrong, or your access was paused. Ask your reserve manager.</string>
+    <string name="ranger_sign_in_failed">Could not sign in. Try again.</string>
+    <string name="ranger_offline">No connection to the server. Check your signal and try again.</string>
+
+    <!-- Ranger duty -->
+    <string name="nav_duty">Duty</string>
+    <string name="duty_sign_out">Sign out</string>
+    <string name="duty_available_switch">Available for new reports</string>
+    <string name="duty_status_available">Available</string>
+    <string name="duty_status_busy">Not available</string>
+    <string name="duty_status_on_assignment">On a report</string>
+    <string name="duty_status_off">Off shift</string>
+    <string name="duty_status_hint_format">%1$s · %2$s</string>
+    <string name="duty_hint_available">Your manager can send you to reports</string>
+    <string name="duty_hint_busy">On shift, but no new reports for now</string>
+    <string name="duty_hint_on_assignment">Finish or hand back your report to be available again</string>
+    <string name="duty_hint_off">Start your shift to get reports</string>
+    <string name="duty_connecting">Connecting…</string>
+    <string name="duty_loading">Loading your shift…</string>
+    <string name="duty_start_shift">Start shift</string>
+    <string name="duty_end_shift">End shift</string>
+    <string name="duty_end_shift_title">End your shift?</string>
+    <string name="duty_end_shift_message">Your manager will see you as off shift and will not send you reports.</string>
+    <string name="duty_end_shift_with_offer">You have an offer waiting. Ending your shift declines it, and your manager will see you as off shift.</string>
+    <string name="duty_shift_started">Shift started. You are available.</string>
+    <string name="duty_shift_ended">Shift ended</string>
+    <string name="duty_unavailable_title">Mark yourself not available?</string>
+    <string name="duty_unavailable_with_offer">You have an offer waiting. Becoming not available declines it.</string>
+    <string name="duty_mark_unavailable">Not available</string>
+    <string name="duty_offer_kicker">New report for you</string>
+    <string name="duty_task_kicker">You are on this report</string>
+    <string name="duty_task_meta">%1$s · sent %2$s</string>
+    <string name="duty_your_manager">Your manager</string>
+    <string name="duty_instructions_from">%1$s: “%2$s”</string>
+    <string name="duty_offer_timer">Answer within %1$d min, or it goes back to your manager.</string>
+    <string name="duty_offer_timer_ending">The time to answer is running out.</string>
+    <string name="duty_show_on_map">Map</string>
+    <string name="duty_navigate">Navigate</string>
+    <string name="duty_accept">Accept</string>
+    <string name="duty_decline">Decline</string>
+    <string name="duty_accepted">Accepted. Your manager can see you are on it.</string>
+    <string name="duty_declined">Declined. Your manager got your reason.</string>
+    <string name="duty_decline_title">Why can’t you take it?</string>
+    <string name="duty_decline_hint">Your reason goes to your manager</string>
+    <string name="duty_complete">Mark handled</string>
+    <string name="duty_complete_title">Mark the report as handled?</string>
+    <string name="duty_complete_hint">What did you do? (optional)</string>
+    <string name="duty_completed">Marked handled. You are available again.</string>
+    <string name="duty_release">Hand back</string>
+    <string name="duty_release_title">Hand the report back?</string>
+    <string name="duty_release_hint">Tell your manager why</string>
+    <string name="duty_released">Handed back to your manager</string>
+    <string name="duty_reason_required">A reason is required</string>
+    <string name="duty_idle_title">No reports for you right now</string>
+    <string name="duty_idle_available">You will get a notification when your manager sends you to a report.</string>
+    <string name="duty_idle_busy">Switch on “Available” when you can take reports again.</string>
+    <string name="duty_off_title">You are off shift</string>
+    <string name="duty_off_text">Start your shift when you are ready. Your manager will see you as available.</string>
+    <string name="duty_updates_title">Updates</string>
+    <string name="duty_no_updates">Messages about your reports will show up here.</string>
+    <string name="duty_no_connection">No connection to the server. Your manager may not see your latest status. Retrying…</string>
+    <string name="duty_synced">Updated %1$s</string>
+    <string name="duty_action_failed">That did not work. Try again.</string>
+    <string name="duty_sign_out_title">Sign out?</string>
+    <string name="duty_sign_out_message">Signing out ends your shift.</string>
+    <string name="duty_sign_out_on_task">You are still on a report. It stays yours after you sign out, and your manager will see you on it. Hand it back first if someone else should take it.</string>
+    <string name="duty_signed_out">Signed out</string>
+    <string name="duty_session_ended">You were signed out. Your manager may have reset your password or paused your access.</string>
+    <string name="duty_session_expired">Your sign-in expired. Sign in again to continue your shift.</string>
+    <string name="channel_assignments">Report assignments</string>
+    <string name="channel_assignments_description">New reports your manager sends you</string>
+    <string name="channel_updates">Report updates</string>
+    <string name="channel_updates_description">Changes to reports you were sent to</string>
+    <string-array name="duty_decline_reasons">
+        <item>Handling something else</item>
+        <item>Too far away</item>
+        <item>Need equipment or backup</item>
+    </string-array>
+    <string-array name="duty_release_reasons">
+        <item>Need backup</item>
+        <item>Cannot reach the location</item>
+        <item>My shift is over</item>
+    </string-array>
 </resources>

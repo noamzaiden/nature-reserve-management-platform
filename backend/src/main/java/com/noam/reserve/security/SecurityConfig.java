@@ -63,6 +63,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // each role only reaches its own part of the API; services still check ownership
+                        .requestMatchers("/api/ranger/**").hasRole("RANGER")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/events/**", "/api/reserves/**", "/api/rangers/**", "/api/reserve-requests/**")
+                        .hasAnyRole("ADMIN", "MANAGER")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

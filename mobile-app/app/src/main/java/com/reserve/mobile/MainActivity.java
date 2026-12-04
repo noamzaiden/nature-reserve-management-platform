@@ -42,6 +42,7 @@ import com.google.android.gms.maps.SupportMapFragment;
 import com.google.android.gms.maps.model.CameraPosition;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.LatLngBounds;
+import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 
@@ -62,6 +63,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private static final int SCREEN_MAP = 2;
     private static final int SCREEN_REPORT = 3;
     private static final int SCREEN_ALERTS = 4;
+    private static final int SCREEN_DUTY = 5;
+    private static final int COLOR_OFFER_BADGE = android.graphics.Color.parseColor("#D97706");
     private static final int NO_REPORT_TYPE = -1;
     private static final String FILTER_ALL = "all";
     private static final String FILTER_ALERTS = "alerts";
@@ -126,6 +129,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private BottomNavigationView bottomNavigation;
     private MaterialButton[] reportTypeButtons;
     private View alertsScreen;
+    private View dutyScreen;
     private View reportFab;
     private View mapFilterScroller;
     private View mapPickBanner;
@@ -135,12 +139,14 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private ActivityResultLauncher<String[]> mediaPickerLauncher;
     private ActivityResultLauncher<Uri> takePictureLauncher;
     private ActivityResultLauncher<String[]> locationPermissionLauncher;
+    private ActivityResultLauncher<Intent> rangerSignInLauncher;
 
     // State fields
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
     private final List<Reserve> reserves = new ArrayList<>();
     private final List<Poi> allPois = new ArrayList<>();
     private final List<Event> allHazards = new ArrayList<>();
+    private final List<Event> resolvedHazards = new ArrayList<>();
     private final ReserveApiClient reserveApiClient = new ReserveApiClient();
     private final ReportApiClient reportApiClient = new ReportApiClient();
     private final WeatherApiClient weatherApiClient = new WeatherApiClient();
@@ -157,6 +163,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     private ReportSubmissionController reportSubmissionController;
     private LocationController locationController;
     private HomeScreenController homeController;
+    private RangerDutyController rangerController;
+    private ReportTracker reportTracker;
     private Reserve mapFocusReserve;
     private int currentScreen = SCREEN_HOME;
     private int previousScreen = SCREEN_HOME;
@@ -228,7 +236,9 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         }
 
         @Override
-        public void onReportSubmitted() {
+        public void onReportSubmitted(ReportApiClient.Receipt receipt) {
+            reportTracker.add(receipt);
+            homeController.setMyReports(reportTracker.getReports());
             resetReportDraft();
             showScreen(SCREEN_HOME);
         }
@@ -241,6 +251,65 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         @Override
         public void updateServerStatus(boolean online) {
             MainActivity.this.updateServerStatus(online);
+        }
+    };
+
+    private final RangerDutyController.Host rangerHost = new RangerDutyController.Host() {
+        @Override
+        public void openRangerSignIn() {
+            rangerSignInLauncher.launch(new Intent(MainActivity.this, RangerSignInActivity.class));
+        }
+
+        @Override
+        public void openDutyScreen() {
+            showScreen(SCREEN_DUTY);
+        }
+
+        @Override
+        public boolean isDutyScreenVisible() {
+            return currentScreen == SCREEN_DUTY;
+        }
+
+        @Override
+        public void showTaskOnMap(RangerTask task) {
+            onActiveTaskChanged(task);
+            showPointOnMap(task.latLng());
+        }
+
+        @Override
+        public void openDirections(LatLng latLng) {
+            MainActivity.this.openDirections(latLng);
+        }
+
+        // travelers never see the Duty tab; it appears only while a ranger is signed in
+        @Override
+        public void onRangerSignedInChanged(boolean signedIn) {
+            bottomNavigation.getMenu().findItem(R.id.nav_duty).setVisible(signedIn);
+            if (!signedIn && currentScreen == SCREEN_DUTY) {
+                showScreen(SCREEN_HOME);
+            }
+        }
+
+        @Override
+        public void onActiveTaskChanged(RangerTask task) {
+            boolean hasPin = task != null && task.hasLocation();
+            mapController.setTaskLocation(hasPin ? task.latLng() : null, hasPin ? task.getTypeLabel() : null);
+            refreshMapContent();
+        }
+
+        @Override
+        public void setDutyBadge(boolean hasOffer, int unread) {
+            if (!hasOffer && unread == 0) {
+                bottomNavigation.removeBadge(R.id.nav_duty);
+                return;
+            }
+            BadgeDrawable badge = bottomNavigation.getOrCreateBadge(R.id.nav_duty);
+            badge.setBackgroundColor(hasOffer ? COLOR_OFFER_BADGE : COLOR_MENU_ALERT);
+            if (hasOffer) {
+                badge.clearNumber();
+            } else {
+                badge.setNumber(unread);
+            }
         }
     };
 
@@ -266,6 +335,10 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         bindViews();
         reportMediaController = new ReportMediaController(this, selectedMediaText);
         homeController = new HomeScreenController(this, this, weatherApiClient, executorService);
+        rangerController = new RangerDutyController(this, rangerHost);
+        reportTracker = new ReportTracker(this, reportApiClient, executorService);
+        homeController.setMyReports(reportTracker.getReports());
+        configureRangerSignIn();
         configureTypeSpinner();
         configureMediaPicker();
         configureLocationPermissionLauncher();
@@ -281,7 +354,9 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
                 ? R.string.status_loading_reserves
                 : R.string.status_map_unavailable);
         renderHome();
+        rangerHost.onRangerSignedInChanged(rangerController.isSignedIn());
         showScreen(savedInstanceState == null ? SCREEN_HOME : savedInstanceState.getInt(STATE_SCREEN, SCREEN_HOME));
+        openDutyFromNotification(getIntent());
 
         // show the last saved data right away, then refresh it in onStart
         feedStore.loadCached(feedListener);
@@ -292,6 +367,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         super.onStart();
         isInForeground = true;
         syncNow();
+        rangerController.onStart();
     }
 
     // no polling while the app is in the background, to save battery and server load
@@ -300,6 +376,14 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         super.onStop();
         isInForeground = false;
         syncHandler.removeCallbacks(syncRunnable);
+        rangerController.onStop();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openDutyFromNotification(intent);
     }
 
     @Override
@@ -349,6 +433,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         fitReserveButton = findViewById(R.id.fit_reserve_button);
         bottomNavigation = findViewById(R.id.bottom_navigation);
         alertsScreen = findViewById(R.id.alerts_screen);
+        dutyScreen = findViewById(R.id.duty_screen);
         reportFab = findViewById(R.id.report_fab);
         mapFilterScroller = findViewById(R.id.map_filter_scroller);
         mapPickBanner = findViewById(R.id.map_pick_banner);
@@ -546,8 +631,29 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
             showScreen(SCREEN_RESERVES);
         } else if (itemId == R.id.nav_map) {
             openMapScreen();
+        } else if (itemId == R.id.nav_duty) {
+            showScreen(SCREEN_DUTY);
         }
         return true;
+    }
+
+    private void configureRangerSignIn() {
+        rangerSignInLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            if (result.getResultCode() == RESULT_OK) {
+                rangerController.onSignedIn();
+            }
+        });
+    }
+
+    // a tap on an assignment notification opens the Duty tab
+    private void openDutyFromNotification(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(RangerNotifier.EXTRA_OPEN_DUTY, false)) {
+            intent.removeExtra(RangerNotifier.EXTRA_OPEN_DUTY);
+            if (rangerController.isSignedIn()) {
+                showScreen(SCREEN_DUTY);
+                rangerController.syncNow();
+            }
+        }
     }
 
     private void configureSplash(Bundle savedInstanceState) {
@@ -574,6 +680,9 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void showScreen(int screen) {
+        if (screen == SCREEN_DUTY && !rangerController.isSignedIn()) {
+            screen = SCREEN_HOME;
+        }
         if (screen == SCREEN_REPORT && currentScreen != SCREEN_REPORT && !reportUiController.isSelectingManualLocation()
                 && currentScreen != SCREEN_MAP) {
             previousScreen = currentScreen;
@@ -585,6 +694,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         homeScreen.setVisibility(screen == SCREEN_HOME ? View.VISIBLE : View.GONE);
         reservesScreen.setVisibility(screen == SCREEN_RESERVES ? View.VISIBLE : View.GONE);
         alertsScreen.setVisibility(screen == SCREEN_ALERTS ? View.VISIBLE : View.GONE);
+        dutyScreen.setVisibility(screen == SCREEN_DUTY ? View.VISIBLE : View.GONE);
         reportFab.setVisibility(screen == SCREEN_HOME || screen == SCREEN_ALERTS ? View.VISIBLE : View.GONE);
         bottomNavigation.setVisibility(screen == SCREEN_REPORT ? View.GONE : View.VISIBLE);
         boolean isPicking = screen == SCREEN_MAP && reportUiController.isSelectingManualLocation();
@@ -610,8 +720,13 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
             navigationItem = R.id.nav_map;
         } else if (screen == SCREEN_ALERTS) {
             navigationItem = R.id.nav_alerts;
+        } else if (screen == SCREEN_DUTY) {
+            navigationItem = R.id.nav_duty;
         }
         bottomNavigation.getMenu().findItem(navigationItem).setChecked(true);
+        if (screen == SCREEN_DUTY) {
+            rangerController.onDutyScreenShown();
+        }
 
         if (screen == SCREEN_MAP && !hasOpenedMap) {
             hasOpenedMap = true;
@@ -672,7 +787,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     }
 
     private void renderHome() {
-        homeController.render(currentUserLatLng, currentReserveState, reserves, allHazards, allPois, hasLocationPermission());
+        homeController.render(currentUserLatLng, currentReserveState, reserves, allHazards, resolvedHazards, allPois,
+                hasLocationPermission());
     }
 
     private void updateMapFocusText() {
@@ -892,6 +1008,7 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         syncInFlight = false;
         failedSyncCount = 0;
         updateServerStatus(true);
+        reportTracker.refresh(reports -> homeController.setMyReports(reports));
         scheduleNextSync(SYNC_INTERVAL_MS);
     }
 
@@ -1118,6 +1235,8 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
         reserves.addAll(feed.getReserves());
         allHazards.clear();
         allHazards.addAll(feed.getEvents());
+        resolvedHazards.clear();
+        resolvedHazards.addAll(feed.getResolvedEvents());
         allPois.clear();
         allPois.addAll(feed.getPois());
 
@@ -1465,6 +1584,9 @@ public class MainActivity extends AppCompatActivity implements OnMapReadyCallbac
     protected void onDestroy() {
         super.onDestroy();
         syncHandler.removeCallbacks(syncRunnable);
+        if (rangerController != null) {
+            rangerController.onDestroy();
+        }
         if (locationController != null) {
             locationController.stopTracking();
         }

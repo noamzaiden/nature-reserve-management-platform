@@ -36,6 +36,21 @@ public abstract class AbstractHttpTest {
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    // an authenticated request with an optional JSON body
+    protected HttpResponse<String> send(String method, String path, String jsonBody, String token, String... headers)
+            throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri(path))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + token)
+                .method(method, jsonBody == null
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(jsonBody));
+        if (headers.length > 0) {
+            builder.headers(headers);
+        }
+        return httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private URI uri(String path) {
         return URI.create("http://localhost:" + port + path);
     }

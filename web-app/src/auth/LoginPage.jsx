@@ -26,6 +26,12 @@ export default function LoginPage({ onSignedIn, notice }) {
     setSubmitting(true)
     try {
       const response = await request()
+      // rangers work from the mobile app; this dashboard is for staff
+      if (response.role === 'RANGER') {
+        setError('Rangers sign in from the mobile app. This dashboard is for reserve managers and administrators.')
+        setSubmitting(false)
+        return
+      }
       onSignedIn(response.token)
     } catch (requestError) {
       setError(errorMessage(requestError, fallbackMessage))

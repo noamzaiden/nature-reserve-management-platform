@@ -1,6 +1,6 @@
 package com.noam.reserve.events;
 
-import com.noam.reserve.rangers.Ranger;
+import com.noam.reserve.assignments.EventAssignment;
 import com.noam.reserve.reserves.Reserve;
 import jakarta.persistence.*;
 import lombok.NoArgsConstructor;
@@ -55,9 +55,10 @@ public class Event {
     @Column(nullable = false)
     private Double longitude;
 
+    // the open assignment, or the completed one that shows who handled a closed event
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assigned_ranger_id")
-    private Ranger assignedRanger;
+    @JoinColumn(name = "current_assignment_id")
+    private EventAssignment currentAssignment;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -70,11 +71,15 @@ public class Event {
     @Column(name = "closed_at")
     private Instant closedAt;
 
+    // lets the traveler who sent the report check its status
+    @Column(name = "tracking_token", length = 64)
+    private String trackingToken;
+
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<EventMedia> media = new ArrayList<>();
 
     public Event(Reserve reserve, EventPriority priority, EventStatus status, EventType type, String description,
-                 Double latitude, Double longitude, Ranger assignedRanger) {
+                 Double latitude, Double longitude) {
         this.reserve = reserve;
         this.priority = priority;
         this.status = status;
@@ -82,7 +87,6 @@ public class Event {
         this.description = description;
         this.latitude = latitude;
         this.longitude = longitude;
-        this.assignedRanger = assignedRanger;
     }
 
     public Long getId() { return id; }
@@ -107,13 +111,15 @@ public class Event {
     public void setLatitude(Double latitude) { this.latitude = latitude; }
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
-    public Ranger getAssignedRanger() { return assignedRanger; }
-    public void setAssignedRanger(Ranger assignedRanger) { this.assignedRanger = assignedRanger; }
+    public EventAssignment getCurrentAssignment() { return currentAssignment; }
+    public void setCurrentAssignment(EventAssignment currentAssignment) { this.currentAssignment = currentAssignment; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
     public Instant getClosedAt() { return closedAt; }
+    public String getTrackingToken() { return trackingToken; }
+    public void setTrackingToken(String trackingToken) { this.trackingToken = trackingToken; }
     public void setClosedAt(Instant closedAt) { this.closedAt = closedAt; }
     public List<EventMedia> getMedia() { return media; }
     public void setMedia(List<EventMedia> media) { this.media = media; }

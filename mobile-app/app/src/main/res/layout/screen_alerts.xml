@@ -108,10 +108,45 @@
         android:paddingBottom="88dp">
 
         <LinearLayout
-            android:id="@+id/alerts_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_surface"
-            android:orientation="vertical" />
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/alerts_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_surface"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:id="@+id/alerts_resolved_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/Text.Section"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/alerts_resolved_title" />
+
+                <TextView
+                    style="@style/Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/alerts_resolved_hint" />
+
+                <LinearLayout
+                    android:id="@+id/alerts_resolved_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_surface"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </LinearLayout>
     </ScrollView>
 </LinearLayout>

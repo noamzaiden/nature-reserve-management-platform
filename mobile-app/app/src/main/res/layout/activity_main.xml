@@ -288,6 +288,8 @@
 
                 <include layout="@layout/screen_reserves" />
 
+                <include layout="@layout/screen_duty" />
+
                 <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
                     android:id="@+id/report_fab"
                     android:layout_width="wrap_content"

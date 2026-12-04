@@ -113,6 +113,10 @@ final class HomeScreenController {
     private final LinearLayout alertLevelChips;
     private final TextView alertsSummary;
     private final LinearLayout alertsList;
+    private final View resolvedSection;
+    private final LinearLayout resolvedList;
+    private final View myReportsSection;
+    private final LinearLayout myReportsList;
     private final LinearLayout reservesList;
     private final TextView reservesEmptyText;
 
@@ -122,6 +126,8 @@ final class HomeScreenController {
     private boolean hasLocationPermission;
     private final List<Reserve> reserves = new ArrayList<>();
     private final List<Event> hazards = new ArrayList<>();
+    private final List<Event> resolvedHazards = new ArrayList<>();
+    private final List<TrackedReport> myReports = new ArrayList<>();
     private final List<Poi> pois = new ArrayList<>();
     private int alertScope = SCOPE_NEAR;
     private boolean isScopeChosen;
@@ -172,6 +178,10 @@ final class HomeScreenController {
         alertLevelChips = activity.findViewById(R.id.alerts_level_chips);
         alertsSummary = activity.findViewById(R.id.alerts_summary);
         alertsList = activity.findViewById(R.id.alerts_list);
+        resolvedSection = activity.findViewById(R.id.alerts_resolved_section);
+        resolvedList = activity.findViewById(R.id.alerts_resolved_list);
+        myReportsSection = activity.findViewById(R.id.today_reports_section);
+        myReportsList = activity.findViewById(R.id.today_reports_list);
         reservesList = activity.findViewById(R.id.reserves_list);
         reservesEmptyText = activity.findViewById(R.id.reserves_empty_text);
 
@@ -210,12 +220,13 @@ final class HomeScreenController {
     }
 
     void render(LatLng userLatLng, ReserveState reserveState, List<Reserve> reserves, List<Event> hazards,
-                List<Poi> pois, boolean hasLocationPermission) {
+                List<Event> resolvedHazards, List<Poi> pois, boolean hasLocationPermission) {
         this.userLatLng = userLatLng;
         this.reserveState = reserveState;
         this.hasLocationPermission = hasLocationPermission;
         replace(this.reserves, reserves);
         replace(this.hazards, hazards);
+        replace(this.resolvedHazards, resolvedHazards);
         replace(this.pois, pois);
 
         chooseDefaultScope();
@@ -223,12 +234,18 @@ final class HomeScreenController {
         renderMetrics();
         renderTip();
         renderTodayAlerts();
+        renderMyReports();
         renderEssentials();
         renderPlaces();
         renderForecast();
         renderAlerts();
         renderReserves();
         loadWeather(false);
+    }
+
+    void setMyReports(List<TrackedReport> reports) {
+        replace(myReports, reports);
+        renderMyReports();
     }
 
     // tells the user how old the saved information is when the server cannot be reached
@@ -431,6 +448,14 @@ final class HomeScreenController {
         }
     }
 
+    private void renderMyReports() {
+        myReportsList.removeAllViews();
+        myReportsSection.setVisibility(myReports.isEmpty() ? View.GONE : View.VISIBLE);
+        for (int index = 0; index < myReports.size(); index++) {
+            myReportsList.addView(myReportRow(myReports.get(index), index < myReports.size() - 1));
+        }
+    }
+
     private void renderEssentials() {
         List<Poi> scoped = placesInContext();
         essentialsGrid.removeAllViews();
@@ -529,6 +554,8 @@ final class HomeScreenController {
         renderTypeChips();
         renderLevelChips();
 
+        renderResolvedAlerts();
+
         List<Event> scoped = alertsInScope();
         List<Event> filtered = new ArrayList<>();
         for (Event hazard : scoped) {
@@ -546,6 +573,16 @@ final class HomeScreenController {
         }
         for (int index = 0; index < filtered.size(); index++) {
             alertsList.addView(alertRow(alertsList, filtered.get(index), index < filtered.size() - 1));
+        }
+    }
+
+    // shows that reports get dealt with, in the same area as the alerts above
+    private void renderResolvedAlerts() {
+        List<Event> scoped = inScope(resolvedHazards);
+        resolvedList.removeAllViews();
+        resolvedSection.setVisibility(scoped.isEmpty() ? View.GONE : View.VISIBLE);
+        for (int index = 0; index < scoped.size(); index++) {
+            resolvedList.addView(alertRow(resolvedList, scoped.get(index), index < scoped.size() - 1));
         }
     }
 
@@ -629,9 +666,13 @@ final class HomeScreenController {
     }
 
     private List<Event> alertsInScope() {
+        return inScope(hazards);
+    }
+
+    private List<Event> inScope(List<Event> events) {
         List<Event> result = new ArrayList<>();
         Reserve scopeReserve = contextReserve();
-        for (Event hazard : hazards) {
+        for (Event hazard : events) {
             if (!hazard.hasCoordinates()) {
                 continue;
             }
@@ -724,8 +765,12 @@ final class HomeScreenController {
     // Rows and details
     private View alertRow(ViewGroup parent, Event hazard, boolean hasDivider) {
         TravelerCatalog.AlertType type = TravelerCatalog.alertType(hazard.getType());
-        int color = TravelerCatalog.levelColor(hazard.getPriority());
-        String detail = activity.getString(TravelerCatalog.levelLabel(hazard.getPriority())) + " · " + formatAge(hazard.getCreatedAt());
+        boolean isHandled = "CLOSED".equalsIgnoreCase(hazard.getStatus());
+        int color = isHandled ? TravelerCatalog.COLOR_STATUS_HANDLED : TravelerCatalog.levelColor(hazard.getPriority());
+        String detail = isHandled
+                ? activity.getString(R.string.report_status_handled) + " · " + formatAge(hazard.getUpdatedAt())
+                : activity.getString(TravelerCatalog.levelLabel(hazard.getPriority())) + " · "
+                + activity.getString(TravelerCatalog.statusLabel(hazard.getStatus())) + " · " + formatAge(hazard.getCreatedAt());
         String distance = userLatLng == null ? "" : formatDistanceWithDirection(hazard.latLng());
         View row = listRow(parent, type.iconRes, color, activity.getString(type.labelRes), detail, color, distance, hasDivider);
 
@@ -735,6 +780,17 @@ final class HomeScreenController {
             description.setText(hazard.getDescription());
         }
         row.setOnClickListener(view -> showAlertDetails(hazard));
+        return row;
+    }
+
+    private View myReportRow(TrackedReport report, boolean hasDivider) {
+        TravelerCatalog.AlertType type = TravelerCatalog.alertType(report.getType());
+        int statusColor = TravelerCatalog.statusColor(report.getStatus());
+        String sent = activity.getString(R.string.my_report_sent, formatAge(report.getSentAt()).toLowerCase(Locale.US));
+        View row = listRow(myReportsList, type.iconRes, statusColor, activity.getString(type.labelRes), sent, MUTED,
+                activity.getString(TravelerCatalog.statusLabel(report.getStatus())), hasDivider);
+        ((TextView) row.findViewById(R.id.row_trailing)).setTextColor(statusColor);
+        row.setClickable(false);
         return row;
     }
 
@@ -773,20 +829,17 @@ final class HomeScreenController {
     void showAlertDetails(Event hazard) {
         TravelerCatalog.AlertType type = TravelerCatalog.alertType(hazard.getType());
         int color = TravelerCatalog.levelColor(hazard.getPriority());
-        StringBuilder meta = new StringBuilder(activity.getString(TravelerCatalog.levelLabel(hazard.getPriority())));
-        if ("IN_PROGRESS".equalsIgnoreCase(hazard.getStatus())) {
-            meta.append(" · ").append(activity.getString(R.string.status_in_progress));
-        } else {
-            meta.append(" · ").append(activity.getString(R.string.status_open));
-        }
-        meta.append(" ").append(formatAge(hazard.getCreatedAt()).toLowerCase(Locale.US));
+        String meta = activity.getString(R.string.detail_status_meta,
+                activity.getString(TravelerCatalog.levelLabel(hazard.getPriority())),
+                activity.getString(TravelerCatalog.statusLabel(hazard.getStatus())),
+                formatAge(hazard.getCreatedAt()).toLowerCase(Locale.US));
 
         Reserve reserve = reserveById(hazard.getReserveId());
         String place = reserve == null ? "" : reserve.getDisplayName();
         String description = hazard.getDescription().isEmpty()
                 ? activity.getString(R.string.detail_no_description)
                 : hazard.getDescription();
-        showDetailSheet(type.iconRes, color, activity.getString(type.labelRes), meta.toString(), place, description, hazard.latLng());
+        showDetailSheet(type.iconRes, color, activity.getString(type.labelRes), meta, place, description, hazard.latLng());
     }
 
     void showPlaceDetails(Poi poi) {

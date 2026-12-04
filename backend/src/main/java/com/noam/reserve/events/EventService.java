@@ -1,6 +1,6 @@
 package com.noam.reserve.events;
 
-import com.noam.reserve.common.errors.ConflictException;
+import com.noam.reserve.assignments.AssignmentService;
 import com.noam.reserve.common.errors.NotFoundException;
 import com.noam.reserve.events.dto.EventAssignmentRequestDto;
 import com.noam.reserve.events.dto.EventHistoryEntryDto;
@@ -9,10 +9,10 @@ import com.noam.reserve.events.dto.EventResponseDto;
 import com.noam.reserve.events.dto.EventUpdateRequestDto;
 import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
+import com.noam.reserve.events.dto.TravelerReportReceiptDto;
+import com.noam.reserve.events.dto.TravelerReportStatusDto;
+import com.noam.reserve.events.dto.TravelerReportStatusRequestDto;
 import com.noam.reserve.events.mapper.EventMapper;
-import com.noam.reserve.rangers.Ranger;
-import com.noam.reserve.rangers.RangerRepository;
-import com.noam.reserve.rangers.RangerStatus;
 import com.noam.reserve.reserves.Reserve;
 import com.noam.reserve.reserves.ReserveRepository;
 import com.noam.reserve.security.CurrentUserService;
@@ -22,31 +22,38 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class EventService {
 
     private static final int MAX_CLOSED_HISTORY_DAYS = 365;
+    private static final int RESOLVED_VISIBLE_HOURS = 24;
+    private static final int TRACKING_TOKEN_BYTES = 24;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final EventRepository eventRepository;
     private final ReserveRepository reserveRepository;
-    private final RangerRepository rangerRepository;
+    private final AssignmentService assignmentService;
     private final EventMapper eventMapper;
     private final EventLogRepository eventLogRepository;
     private final CurrentUserService currentUserService;
     private final TravelerMediaStorageService travelerMediaStorageService;
 
-    public EventService(EventRepository eventRepository, ReserveRepository reserveRepository, RangerRepository rangerRepository,
+    public EventService(EventRepository eventRepository, ReserveRepository reserveRepository, AssignmentService assignmentService,
                         EventMapper eventMapper, EventLogRepository eventLogRepository,
                         CurrentUserService currentUserService,
                         TravelerMediaStorageService travelerMediaStorageService) {
         this.eventRepository = eventRepository;
         this.reserveRepository = reserveRepository;
-        this.rangerRepository = rangerRepository;
+        this.assignmentService = assignmentService;
         this.eventMapper = eventMapper;
         this.eventLogRepository = eventLogRepository;
         this.currentUserService = currentUserService;
@@ -107,6 +114,27 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
+    public List<PublicEventDto> getRecentlyResolvedForTravelers() {
+        Instant since = Instant.now().minus(RESOLVED_VISIBLE_HOURS, ChronoUnit.HOURS);
+        return eventRepository.findRecentlyResolvedForTravelers(EventStatus.CLOSED, since).stream()
+                .map(eventMapper::toPublicDto)
+                .toList();
+    }
+
+    // only reports whose id and token both match are returned
+    @Transactional(readOnly = true)
+    public List<TravelerReportStatusDto> getTravelerReportStatuses(TravelerReportStatusRequestDto request) {
+        Map<String, Long> idsByToken = request.getReports().stream()
+                .collect(Collectors.toMap(TravelerReportStatusRequestDto.ReportReference::getToken,
+                        TravelerReportStatusRequestDto.ReportReference::getId, (first, second) -> first));
+        return eventRepository.findByTrackingTokenIn(idsByToken.keySet()).stream()
+                .filter(event -> event.getId().equals(idsByToken.get(event.getTrackingToken())))
+                .map(event -> new TravelerReportStatusDto(event.getId(), event.getType(), event.getStatus(),
+                        event.getUpdatedAt() == null ? event.getCreatedAt() : event.getUpdatedAt()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<PublicEventDto> getAllPublishedForTravelers() {
         return eventRepository.findPublishedOpenForActiveReserves(EventStatus.CLOSED).stream()
                 .map(eventMapper::toPublicDto)
@@ -114,7 +142,7 @@ public class EventService {
     }
 
     @Transactional
-    public PublicEventDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
+    public TravelerReportReceiptDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
         Reserve reserve = reserveRepository.findById(requestDto.getReserveId())
                 .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + requestDto.getReserveId()));
         if (reserve.getManager() == null) {
@@ -139,6 +167,7 @@ public class EventService {
         event.setDescription(requestDto.getDescription());
         event.setReporterName(requestDto.getReporterName());
         event.setPublishedToTravelers(false);
+        event.setTrackingToken(newTrackingToken());
         event.setLatitude(latitude);
         event.setLongitude(longitude);
 
@@ -148,7 +177,8 @@ public class EventService {
 
         Event savedEvent = eventRepository.save(event);
         createLog(savedEvent, "TRAVELER_REPORT_CREATED", requestDto.getDescription(), null);
-        return eventMapper.toPublicDto(savedEvent);
+        return new TravelerReportReceiptDto(savedEvent.getId(), savedEvent.getTrackingToken(), savedEvent.getType(),
+                savedEvent.getStatus(), savedEvent.getCreatedAt());
     }
 
     @Transactional
@@ -161,53 +191,21 @@ public class EventService {
 
         event.setStatus(status);
         event.setClosedAt(status == EventStatus.CLOSED ? Instant.now() : null);
-        syncAssignedRanger(event, previous);
+        assignmentService.onEventStatusChanged(event, previous, currentUserEntity());
         Event saved = eventRepository.save(event);
         createLog(saved, "STATUS_UPDATED", previous.name() + " to " + status.name(), currentUserEntity());
         return eventMapper.toDto(saved);
     }
 
-    // putting a ranger on an event starts work on it; the previous ranger is released
+    // sends a ranger to the event, replacing anyone sent before; a null ranger cancels the assignment
     @Transactional
     public EventResponseDto assignRanger(Long id, EventAssignmentRequestDto request) {
         Event event = findAccessibleEvent(id);
-        Ranger previous = event.getAssignedRanger();
-        User actor = currentUserEntity();
-
+        User manager = currentUserEntity();
         if (request.getRangerId() == null) {
-            if (previous == null) {
-                return eventMapper.toDto(event);
-            }
-            event.setAssignedRanger(null);
-            releaseRanger(previous, event.getId());
-            createLog(event, "RANGER_UNASSIGNED", previous.getFullName(), actor);
-            return eventMapper.toDto(eventRepository.saveAndFlush(event));
-        }
-
-        if (event.getStatus() == EventStatus.CLOSED) {
-            throw new IllegalArgumentException("Closed events cannot be assigned. Reopen the event first.");
-        }
-        Ranger ranger = rangerRepository.findWithReserveById(request.getRangerId())
-                .orElseThrow(() -> new NotFoundException("Ranger not found: " + request.getRangerId()));
-        if (!ranger.getReserve().getId().equals(event.getReserve().getId())) {
-            throw new IllegalArgumentException("This ranger works in a different reserve");
-        }
-        if (previous != null && previous.getId().equals(ranger.getId())) {
-            return eventMapper.toDto(event);
-        }
-        if (ranger.getStatus() == RangerStatus.OFF_DUTY) {
-            throw new ConflictException(ranger.getFullName() + " is off duty. Change their status before assigning them.");
-        }
-
-        event.setAssignedRanger(ranger);
-        ranger.changeStatus(RangerStatus.ON_ASSIGNMENT);
-        if (previous != null) {
-            releaseRanger(previous, event.getId());
-        }
-        createLog(event, "RANGER_ASSIGNED", ranger.getFullName(), actor);
-        if (event.getStatus() == EventStatus.OPEN) {
-            event.setStatus(EventStatus.IN_PROGRESS);
-            createLog(event, "STATUS_UPDATED", "OPEN to IN_PROGRESS", actor);
+            assignmentService.cancelCurrent(event, manager);
+        } else {
+            assignmentService.offer(event, request.getRangerId(), request.getInstructions(), manager);
         }
         // flushed first, so the response carries the new update time
         return eventMapper.toDto(eventRepository.saveAndFlush(event));
@@ -283,7 +281,7 @@ public class EventService {
                         log.getId(),
                         log.getAction(),
                         log.getNote(),
-                        log.getPerformedBy() == null ? null : log.getPerformedBy().getName(),
+                        log.getPerformedByName(),
                         log.getCreatedAt()
                 ))
                 .toList();
@@ -292,33 +290,14 @@ public class EventService {
     @Transactional
     public void delete(Long id) {
         Event event = findAccessibleEvent(id);
-        if (event.getAssignedRanger() != null) {
-            releaseRanger(event.getAssignedRanger(), event.getId());
-        }
+        assignmentService.onEventDeleted(event);
         eventRepository.delete(event);
     }
 
-    // closing frees the ranger; reopening puts them back on the event unless they went off duty
-    private void syncAssignedRanger(Event event, EventStatus previousStatus) {
-        Ranger ranger = event.getAssignedRanger();
-        if (ranger == null) {
-            return;
-        }
-        if (event.getStatus() == EventStatus.CLOSED) {
-            releaseRanger(ranger, event.getId());
-        } else if (previousStatus == EventStatus.CLOSED && ranger.getStatus() != RangerStatus.OFF_DUTY) {
-            ranger.changeStatus(RangerStatus.ON_ASSIGNMENT);
-        }
-    }
-
-    // only a ranger whose status came from assignments, with no other open event, becomes available
-    private void releaseRanger(Ranger ranger, Long eventId) {
-        if (ranger.getStatus() != RangerStatus.ON_ASSIGNMENT) {
-            return;
-        }
-        if (!eventRepository.existsByAssignedRangerIdAndStatusNotAndIdNot(ranger.getId(), EventStatus.CLOSED, eventId)) {
-            ranger.changeStatus(RangerStatus.AVAILABLE);
-        }
+    private String newTrackingToken() {
+        byte[] bytes = new byte[TRACKING_TOKEN_BYTES];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private Event findAccessibleEvent(Long id) {

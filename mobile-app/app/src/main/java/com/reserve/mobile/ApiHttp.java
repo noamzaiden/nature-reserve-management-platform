@@ -30,6 +30,34 @@ final class ApiHttp {
         return connection;
     }
 
+    // the backend base without "/public", for the signed-in ranger API
+    static String apiRoot() {
+        return BuildConfig.BACKEND_API_BASE.replaceFirst("/public/?$", "");
+    }
+
+    // sends an optional JSON body with the ranger's token and returns the response body
+    static String sendJson(String method, String url, String token, String jsonBody) throws IOException {
+        HttpURLConnection connection = open(url, method, READ_TIMEOUT_MS);
+        if (token != null) {
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+        }
+        try {
+            if (jsonBody != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                byte[] bytes = jsonBody.getBytes(StandardCharsets.UTF_8);
+                connection.setFixedLengthStreamingMode(bytes.length);
+                try (java.io.OutputStream output = connection.getOutputStream()) {
+                    output.write(bytes);
+                }
+            }
+            requireSuccess(connection);
+            return readBody(connection);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     static String readBody(HttpURLConnection connection) throws IOException {
         try (InputStream input = new BufferedInputStream(connection.getInputStream())) {
             return readFully(input);

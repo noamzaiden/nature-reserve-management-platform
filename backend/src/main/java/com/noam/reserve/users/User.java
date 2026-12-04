@@ -29,6 +29,13 @@ public class User {
     @Column(nullable = false)
     private UserRole role;
 
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    // part of every token; raising it signs the user out everywhere
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     @OneToMany(mappedBy = "manager", fetch = FetchType.LAZY)
     private Set<Reserve> managedReserves = new HashSet<>();
 
@@ -42,5 +49,12 @@ public class User {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public UserRole getRole() { return role; }
     public void setRole(UserRole role) { this.role = role; }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public int getTokenVersion() { return tokenVersion; }
+
+    public void revokeTokens() {
+        tokenVersion++;
+    }
     public Set<Reserve> getManagedReserves() { return managedReserves; }
 }

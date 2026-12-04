@@ -1,5 +1,6 @@
 package com.noam.reserve.rangers;
 
+import com.noam.reserve.assignments.AssignmentStatus;
 import com.noam.reserve.common.errors.ConflictException;
 import com.noam.reserve.events.EventPriority;
 import com.noam.reserve.events.EventService;
@@ -139,12 +140,13 @@ class RangerServiceTests {
         EventResponseDto assigned = eventService.assignRanger(event.getId(), assignment(ranger.id()));
         RangerResponseDto busyRanger = findRanger(ranger.id());
 
-        assertEquals("Dana Peretz", assigned.getAssignedRangerName());
+        assertEquals("Dana Peretz", assigned.getAssignment().rangerName());
+        assertEquals(AssignmentStatus.ACCEPTED, assigned.getAssignment().status());
         assertEquals(EventStatus.IN_PROGRESS, assigned.getStatus());
         assertTrue(assigned.getUpdatedAt().isAfter(event.getUpdatedAt()));
         assertEquals(RangerStatus.ON_ASSIGNMENT, busyRanger.status());
         assertEquals(event.getId(), busyRanger.assignments().get(0).eventId());
-        assertTrue(eventService.getHistory(event.getId()).stream().anyMatch(entry -> entry.action().equals("RANGER_ASSIGNED")));
+        assertTrue(eventService.getHistory(event.getId()).stream().anyMatch(entry -> entry.action().equals("ASSIGNMENT_ACCEPTED")));
     }
 
     @Test
@@ -158,20 +160,34 @@ class RangerServiceTests {
 
         assertEquals(RangerStatus.AVAILABLE, freedRanger.status());
         assertTrue(freedRanger.assignments().isEmpty());
-        assertEquals("Dana Peretz", closed.getAssignedRangerName());
+        assertEquals("Dana Peretz", closed.getAssignment().rangerName());
+        assertEquals(AssignmentStatus.COMPLETED, closed.getAssignment().status());
     }
 
     @Test
-    void aRangerWithAnotherOpenEventStaysOnAssignment() {
+    void aRangerAlreadyOnAReportCannotBeSentAgain() {
         RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
         EventResponseDto first = createEvent();
         EventResponseDto second = createEvent();
         eventService.assignRanger(first.getId(), assignment(ranger.id()));
-        eventService.assignRanger(second.getId(), assignment(ranger.id()));
 
-        eventService.updateStatus(first.getId(), EventStatus.CLOSED);
+        assertThrows(ConflictException.class, () -> eventService.assignRanger(second.getId(), assignment(ranger.id())));
+    }
 
-        assertEquals(RangerStatus.ON_ASSIGNMENT, findRanger(ranger.id()).status());
+    @Test
+    void managersCannotMarkARangerAsOnAReport() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+
+        assertThrows(IllegalArgumentException.class, () -> rangerService.updateStatus(ranger.id(), RangerStatus.ON_ASSIGNMENT));
+    }
+
+    @Test
+    void aRangerHandlingAReportKeepsTheirStatusUntilItEnds() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        EventResponseDto event = createEvent();
+        eventService.assignRanger(event.getId(), assignment(ranger.id()));
+
+        assertThrows(ConflictException.class, () -> rangerService.updateStatus(ranger.id(), RangerStatus.OFF_DUTY));
     }
 
     @Test
@@ -188,15 +204,16 @@ class RangerServiceTests {
     }
 
     @Test
-    void reopeningAClosedEventPutsItsRangerBackOnAssignment() {
+    void aReopenedEventStartsWithoutARanger() {
         RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
         EventResponseDto event = createEvent();
         eventService.assignRanger(event.getId(), assignment(ranger.id()));
         eventService.updateStatus(event.getId(), EventStatus.CLOSED);
 
-        eventService.updateStatus(event.getId(), EventStatus.OPEN);
+        EventResponseDto reopened = eventService.updateStatus(event.getId(), EventStatus.OPEN);
 
-        assertEquals(RangerStatus.ON_ASSIGNMENT, findRanger(ranger.id()).status());
+        assertEquals(null, reopened.getAssignment());
+        assertEquals(RangerStatus.AVAILABLE, findRanger(ranger.id()).status());
     }
 
     @Test

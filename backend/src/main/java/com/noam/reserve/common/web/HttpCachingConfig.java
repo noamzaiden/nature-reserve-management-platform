@@ -16,7 +16,8 @@ public class HttpCachingConfig {
                 "/api/public/feed",
                 "/api/public/reserves",
                 "/api/public/events",
-                "/api/public/reserves/*"
+                "/api/public/reserves/*",
+                "/api/ranger/me"
         );
         registration.setName("publicEtagFilter");
         return registration;

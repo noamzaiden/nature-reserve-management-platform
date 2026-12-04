@@ -36,6 +36,7 @@ public class ReserveApiClient {
         return new TravelerFeed(
                 parseReserves(feed.optJSONArray("reserves")),
                 parseEvents(feed.optJSONArray("events")),
+                parseEvents(feed.optJSONArray("resolvedEvents")),
                 parsePois(feed.optJSONArray("pois")),
                 fetchedAtMillis
         );
@@ -78,7 +79,8 @@ public class ReserveApiClient {
                     event.optDouble("latitude", Double.NaN),
                     event.optDouble("longitude", Double.NaN),
                     event.optString("status", ""),
-                    event.optString("createdAt", "")
+                    event.optString("createdAt", ""),
+                    event.optString("updatedAt", "")
             ));
         }
         return events;

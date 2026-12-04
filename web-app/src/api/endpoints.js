@@ -33,7 +33,7 @@ export const eventApi = {
   updatePriority: (eventId, priority) => data(api.patch(`/api/events/${eventId}/priority`, null, { params: { priority } })),
   updatePublished: (eventId, published) => data(api.patch(`/api/events/${eventId}/publish`, null, { params: { published } })),
   history: (eventId) => data(api.get(`/api/events/${eventId}/history`)),
-  assignRanger: (eventId, rangerId) => data(api.patch(`/api/events/${eventId}/assignment`, { rangerId }))
+  assignRanger: (eventId, rangerId, instructions) => data(api.patch(`/api/events/${eventId}/assignment`, { rangerId, instructions }))
 }
 
 export const rangerApi = {
@@ -41,7 +41,15 @@ export const rangerApi = {
   create: (body) => data(api.post('/api/rangers', body)),
   update: (rangerId, body) => data(api.put(`/api/rangers/${rangerId}`, body)),
   updateStatus: (rangerId, status) => data(api.patch(`/api/rangers/${rangerId}/status`, null, { params: { status } })),
-  remove: (rangerId) => data(api.delete(`/api/rangers/${rangerId}`))
+  remove: (rangerId) => data(api.delete(`/api/rangers/${rangerId}`)),
+  saveAccount: (rangerId, body) => data(api.put(`/api/rangers/${rangerId}/account`, body)),
+  setAccountEnabled: (rangerId, enabled) => data(api.patch(`/api/rangers/${rangerId}/account`, null, { params: { enabled } })),
+  removeAccount: (rangerId) => data(api.delete(`/api/rangers/${rangerId}/account`))
+}
+
+export const notificationApi = {
+  inbox: () => data(api.get('/api/notifications')),
+  markRead: (ids) => data(api.post('/api/notifications/read', ids ? { ids } : {}))
 }
 
 export const poiApi = {

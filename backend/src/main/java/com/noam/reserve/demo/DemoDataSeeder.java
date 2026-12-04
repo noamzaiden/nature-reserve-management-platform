@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 // Fills an empty system with realistic sample data, so the dashboards and the app can be explored right away
 @Component
@@ -94,8 +95,9 @@ public class DemoDataSeeder implements ApplicationRunner {
             seedManagersAndReserves();
         }
 
-        // a separate step, so databases loaded before rangers existed get them too
+        // separate steps, so databases loaded by earlier versions get the newer data too
         seedRangersIfMissing();
+        seedRangerAccountsIfMissing();
     }
 
     private void seedManagersAndReserves() {
@@ -139,6 +141,26 @@ public class DemoDataSeeder implements ApplicationRunner {
         assignOpenEvent(carmel, EventType.FIRE, yossi, 100);
         assignOpenEvent(einGedi, EventType.MEDICAL, eitan, 12);
         log.info("Demo rangers loaded.");
+    }
+
+    // the rangers who use the app sign in with their own email and the demo password
+    private void seedRangerAccountsIfMissing() {
+        Reserve carmel = reserveRepository.findByNameIgnoreCase("Mount Carmel Nature Reserve").orElse(null);
+        if (carmel == null) {
+            return;
+        }
+        Ranger dana = findRanger(carmel, "Dana Peretz");
+        if (dana == null || dana.hasAppAccount()) {
+            return;
+        }
+        Reserve haiBarCarmel = reserveRepository.findByNameIgnoreCase("Hai-Bar Carmel Nature Reserve").orElseThrow();
+        Reserve einGedi = reserveRepository.findByNameIgnoreCase("Ein Gedi Nature Reserve").orElseThrow();
+
+        createAccount(dana, "dana.peretz@reserve.local");
+        createAccount(findRanger(carmel, "Yossi Mizrahi"), "yossi.mizrahi@reserve.local");
+        createAccount(findRanger(haiBarCarmel, "Shira Katz"), "shira.katz@reserve.local");
+        createAccount(findRanger(einGedi, "Eitan Golan"), "eitan.golan@reserve.local");
+        log.info("Demo ranger accounts loaded. Rangers sign in to the app with the demo password.");
     }
 
     // Reserve content
@@ -212,14 +234,39 @@ public class DemoDataSeeder implements ApplicationRunner {
         return ranger;
     }
 
+    private Ranger findRanger(Reserve reserve, String fullName) {
+        return rangerRepository.findByReserveIdInOrderByFullNameAsc(List.of(reserve.getId())).stream()
+                .filter(ranger -> ranger.getFullName().equals(fullName))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void createAccount(Ranger ranger, String email) {
+        if (ranger == null || ranger.hasAppAccount() || userRepository.existsByEmailIgnoreCase(email)) {
+            return;
+        }
+        User account = new User();
+        account.setName(ranger.getFullName());
+        account.setEmail(email);
+        account.setPasswordHash(passwordEncoder.encode(demoPassword));
+        account.setRole(UserRole.RANGER);
+        ranger.setUser(userRepository.save(account));
+    }
+
     // set through SQL so the event's own timestamps stay as they are
     private void assignOpenEvent(Reserve reserve, EventType type, Ranger ranger, long ageMinutes) {
         eventRepository.findByReserveId(reserve.getId()).stream()
                 .filter(event -> event.getType() == type && event.getStatus() != EventStatus.CLOSED)
                 .findFirst()
                 .ifPresent(event -> {
-                    jdbcTemplate.update("UPDATE events SET assigned_ranger_id = ? WHERE id = ?", ranger.getId(), event.getId());
-                    addLog(event, "RANGER_ASSIGNED", ranger.getFullName(), reserve.getManager(), minutesAgo(ageMinutes));
+                    Timestamp offeredAt = Timestamp.from(minutesAgo(ageMinutes));
+                    Long assignmentId = jdbcTemplate.queryForObject(
+                            "INSERT INTO event_assignments (event_id, ranger_id, status, assigned_by_user_id, offered_at, responded_at) "
+                                    + "VALUES (?, ?, 'ACCEPTED', ?, ?, ?) RETURNING id",
+                            Long.class, event.getId(), ranger.getId(), reserve.getManager().getId(), offeredAt, offeredAt);
+                    jdbcTemplate.update("UPDATE events SET current_assignment_id = ? WHERE id = ?", assignmentId, event.getId());
+                    addLog(event, "ASSIGNMENT_OFFERED", ranger.getFullName(), reserve.getManager(), minutesAgo(ageMinutes));
+                    addLog(event, "ASSIGNMENT_ACCEPTED", ranger.getFullName(), reserve.getManager(), minutesAgo(ageMinutes).plusSeconds(30));
                 });
     }
 
@@ -277,8 +324,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         Area area = reserve.getArea();
         Event event = new Event(reserve, priority, status, type, description,
                 lerp(area.getMinLatitude(), area.getMaxLatitude(), latFraction),
-                lerp(area.getMinLongitude(), area.getMaxLongitude(), lngFraction),
-                null);
+                lerp(area.getMinLongitude(), area.getMaxLongitude(), lngFraction));
         if (status == EventStatus.CLOSED) {
             event.setClosedAt(now);
         }

@@ -60,7 +60,7 @@ public class EventController {
     @PatchMapping("/{id}/assignment")
     public ResponseEntity<EventResponseDto> assignRanger(
             @PathVariable Long id,
-            @RequestBody EventAssignmentRequestDto request
+            @Valid @RequestBody EventAssignmentRequestDto request
     ) {
         return ResponseEntity.ok(eventService.assignRanger(id, request));
     }

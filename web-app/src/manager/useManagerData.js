@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
-import { eventApi, managerApi, rangerApi } from '../api/endpoints'
+import { eventApi, managerApi, notificationApi, rangerApi } from '../api/endpoints'
 import { usePolling } from '../hooks/usePolling'
 
 const LIVE_REFRESH_MS = 30000
@@ -12,24 +12,27 @@ export function useManagerData() {
   const [requests, setRequests] = useState([])
   const [suggestions, setSuggestions] = useState([])
   const [rangers, setRangers] = useState([])
+  const [inbox, setInbox] = useState({ unreadCount: 0, items: [] })
   const [isLoading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [lastUpdated, setLastUpdated] = useState(null)
 
   const loadAll = useCallback(async () => {
     try {
-      const [reserveList, eventList, requestList, suggestionList, rangerList] = await Promise.all([
+      const [reserveList, eventList, requestList, suggestionList, rangerList, inboxData] = await Promise.all([
         managerApi.reserves(),
         eventApi.list(),
         managerApi.requests(),
         managerApi.inactiveSuggestions(),
-        rangerApi.list()
+        rangerApi.list(),
+        notificationApi.inbox()
       ])
       setReserves(reserveList)
       setEvents(eventList)
       setRequests(requestList)
       setSuggestions(suggestionList)
       setRangers(rangerList)
+      setInbox(inboxData)
       setLoadError('')
       setLastUpdated(new Date())
     } catch (error) {
@@ -43,10 +46,16 @@ export function useManagerData() {
   // reserves rarely change, so live refresh only reloads events, requests, and rangers
   const refreshLive = useCallback(async () => {
     try {
-      const [eventList, requestList, rangerList] = await Promise.all([eventApi.list(), managerApi.requests(), rangerApi.list()])
+      const [eventList, requestList, rangerList, inboxData] = await Promise.all([
+        eventApi.list(),
+        managerApi.requests(),
+        rangerApi.list(),
+        notificationApi.inbox()
+      ])
       setEvents(eventList)
       setRequests(requestList)
       setRangers(rangerList)
+      setInbox(inboxData)
       setLastUpdated(new Date())
     } catch {
       // the next poll tries again
@@ -90,8 +99,16 @@ export function useManagerData() {
     setRangers((current) => current.filter((ranger) => ranger.id !== rangerId))
   }, [])
 
+  const markNotificationsRead = useCallback(async (ids) => {
+    try {
+      setInbox(await notificationApi.markRead(ids))
+    } catch {
+      // stays unread until the next refresh
+    }
+  }, [])
+
   return {
-    reserves, events, requests, suggestions, rangers, isLoading, loadError, lastUpdated,
-    reload: loadAll, replaceEvent, addEvent, addRequest, reloadRangers, saveRanger, removeRanger
+    reserves, events, requests, suggestions, rangers, inbox, isLoading, loadError, lastUpdated,
+    reload: loadAll, refreshLive, replaceEvent, addEvent, addRequest, reloadRangers, saveRanger, removeRanger, markNotificationsRead
   }
 }

@@ -40,12 +40,16 @@ public class JwtService {
     }
 
     public String generateToken(String subject, Map<String, Object> claims) {
+        return generateToken(subject, claims, expirationSeconds);
+    }
+
+    public String generateToken(String subject, Map<String, Object> claims, long validForSeconds) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(subject)
                 .claims(claims)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(expirationSeconds)))
+                .expiration(Date.from(now.plusSeconds(validForSeconds)))
                 .signWith(key)
                 .compact();
     }

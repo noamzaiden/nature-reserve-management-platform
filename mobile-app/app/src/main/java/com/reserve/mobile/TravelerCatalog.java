@@ -11,6 +11,9 @@ final class TravelerCatalog {
     static final int COLOR_MEDIUM = Color.parseColor("#C26A06");
     static final int COLOR_LOW = Color.parseColor("#2563A8");
     static final int COLOR_PLACE = Color.parseColor("#17624A");
+    static final int COLOR_STATUS_OPEN = Color.parseColor("#B45309");
+    static final int COLOR_STATUS_IN_PROGRESS = Color.parseColor("#1D4ED8");
+    static final int COLOR_STATUS_HANDLED = Color.parseColor("#17803D");
 
     static final class AlertType {
         final String code;
@@ -88,6 +91,21 @@ final class TravelerCatalog {
             return R.string.level_high;
         }
         return "MEDIUM".equalsIgnoreCase(priority) ? R.string.level_medium : R.string.level_low;
+    }
+
+    // travelers see only how far a report got, never who is handling it
+    static int statusLabel(String status) {
+        if ("CLOSED".equalsIgnoreCase(status)) {
+            return R.string.report_status_handled;
+        }
+        return "IN_PROGRESS".equalsIgnoreCase(status) ? R.string.report_status_in_progress : R.string.report_status_open;
+    }
+
+    static int statusColor(String status) {
+        if ("CLOSED".equalsIgnoreCase(status)) {
+            return COLOR_STATUS_HANDLED;
+        }
+        return "IN_PROGRESS".equalsIgnoreCase(status) ? COLOR_STATUS_IN_PROGRESS : COLOR_STATUS_OPEN;
     }
 
     static int levelRank(String priority) {

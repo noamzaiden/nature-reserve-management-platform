@@ -4,10 +4,13 @@ import { Badge, PriorityBadge, StatusBadge } from '../components/ui'
 import { formatEventType } from '../lib/eventTypes'
 import { formatRelativeTime } from '../lib/format'
 
+// server notifications carry their own read flag; derived ones are tracked in seenIds
+export const isUnread = (item, seenIds) => item.serverId ? !item.read : !seenIds.includes(item.id)
+
 export function NotificationsButton({ notifications, seenIds, onOpenItem, onMarkAllRead }) {
   const [isOpen, setOpen] = useState(false)
   const anchorRef = useRef(null)
-  const unreadCount = notifications.filter((item) => !seenIds.includes(item.id)).length
+  const unreadCount = notifications.filter((item) => isUnread(item, seenIds)).length
 
   // close when clicking anywhere else
   useEffect(() => {
@@ -43,7 +46,7 @@ export function NotificationsButton({ notifications, seenIds, onOpenItem, onMark
           {notifications.length === 0 ? <p className="empty-state">Nothing needs your attention.</p> : (
             <div className="list">
               {notifications.slice(0, 30).map((item) => (
-                <button key={item.id} type="button" className={seenIds.includes(item.id) ? 'list-item' : 'list-item is-unread'} onClick={() => openItem(item)}>
+                <button key={item.id} type="button" className={isUnread(item, seenIds) ? 'list-item is-unread' : 'list-item'} onClick={() => openItem(item)}>
                   <div className="list-item-head"><span className="list-item-title">{item.title}</span><span className="event-item-time">{formatRelativeTime(item.createdAt)}</span></div>
                   <span className="list-item-body">{item.body}</span>
                 </button>
@@ -105,7 +108,9 @@ export function EventItem({ event, isSelected, onSelect, showReserve = false }) 
         <StatusBadge status={event.status} />
         {event.origin === 'TRAVELER_REPORT' ? <Badge tone="traveler">Traveler report</Badge> : null}
         {event.publishedToTravelers ? <Badge tone="success">Public</Badge> : null}
-        {event.assignedRangerName ? <span className="badge badge-neutral"><Icon name="users" size={12} />{event.assignedRangerName}</span> : null}
+        {event.assignment?.status === 'PENDING' ? <span className="badge badge-open"><Icon name="users" size={12} />Waiting for {event.assignment.rangerName}</span> : null}
+        {event.assignment?.status === 'ACCEPTED' ? <span className="badge badge-in_progress"><Icon name="users" size={12} />{event.assignment.rangerName}</span> : null}
+        {event.assignment?.status === 'COMPLETED' ? <span className="badge badge-neutral"><Icon name="users" size={12} />Handled by {event.assignment.rangerName}</span> : null}
         {showReserve ? <span className="subtle">{event.reserveName}</span> : null}
       </span>
     </button>

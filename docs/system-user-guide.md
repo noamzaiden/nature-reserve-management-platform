@@ -6,7 +6,7 @@ The system includes:
 
 - a Spring Boot backend
 - a React web dashboard for administrators and reserve managers
-- an Android traveler app
+- an Android app for travelers, which rangers also sign in to
 
 ## Who Uses The System
 
@@ -32,7 +32,14 @@ Uses the web dashboard to:
 
 ### Field ranger
 
-Works in one reserve. Rangers do not sign in yet: the reserve manager keeps their contact details and availability and calls them by phone when an event needs someone on the ground.
+Works in one reserve. A ranger whose manager gave them app access signs in to the same Android app that travelers use, and gets a **Duty** tab to:
+
+- start and end the shift, and switch between available and not available
+- accept or decline reports the manager sends (a reason is required to decline)
+- open the report on the map, navigate to it, mark it handled with a note, or hand it back with a reason
+- get a phone notification when a report is sent to them
+
+Rangers without app access are still managed by phone, as before.
 
 ### Traveler
 
@@ -43,6 +50,9 @@ Uses the Android app to:
 - see whether they are inside a known reserve
 - optionally view local weather
 - submit field reports with optional media
+- see whether each alert is not handled yet, being handled, or handled, and follow the reports they sent
+
+Travelers never sign in and never see anything about rangers.
 
 ## Quick Start With Docker
 
@@ -61,6 +71,8 @@ With `DEMO_DATA_ENABLED=true`, sample managers, events, and places are created o
 - `maya.levi@reserve.local`: Mount Carmel and Hai-Bar Carmel
 - `daniel.cohen@reserve.local`: Ein Gedi and Makhtesh Ramon
 - `noa.bendavid@reserve.local`: no reserve yet, with a pending request
+
+Four demo rangers can sign in to the Android app with the same password: `dana.peretz@reserve.local` and `yossi.mizrahi@reserve.local` (Mount Carmel), `shira.katz@reserve.local` (Hai-Bar Carmel), and `eitan.golan@reserve.local` (Ein Gedi).
 
 ## Local Development Startup
 
@@ -169,7 +181,7 @@ Expected outcome:
 3. Request assignment to a reserve if needed.
 4. Once assigned, open the manager workspace.
 5. Create a reserve event by choosing **+ Event** in the control center and clicking its location on the map.
-6. Open the event and send a ranger from the **Assigned ranger** section.
+6. Open the event and send a ranger from the **Ranger** section.
 7. Update event status as the situation changes.
 8. Publish the event when it should be visible to travelers.
 9. Unpublish or close the event when it is no longer relevant.
@@ -179,25 +191,39 @@ Expected outcome:
 
 - published events become visible through the public traveler API
 - unpublished or closed events stop appearing to travelers as active alerts
-- the ranger handling an event is shown on the event and on the Rangers page
+- the ranger handling an event, and whether they have answered yet, is shown on the event and on the Rangers page
 
 ## Managing Rangers
 
 The **Rangers** page lists the rangers of every reserve you manage. Other managers never see them.
 
 1. Add a ranger with their name, phone number (unique within the reserve), and optional notes. Rangers stay with their reserve, so a new manager of the reserve inherits them.
-2. Keep each ranger's status current: **Available**, **Busy** (doing other work), **On a report**, or **Off duty**. The status shows how long it has been in place.
-3. Tap a phone number to call the ranger.
-4. To send a ranger, open an event and choose them under **Assigned ranger**. Available rangers are listed first, and off-duty rangers cannot be chosen.
+2. To let a ranger use the app, edit them and choose **Give app access**. Set their email and a first password (at least 8 characters) and give it to them in person. From the same panel you can change the password, **Pause access**, or **Remove access**. Changing the password or pausing access signs the ranger out of the app at once.
+3. Each ranger shows whether their app is in touch: **In the app now**, when they were last in the app, or a red **On shift, no contact** warning when a ranger on shift has not been heard from for 30 minutes.
+4. Rangers with the app set their own status. You can still set it for rangers without the app, or end the shift of a ranger who forgot. **On a report** is never set by hand: it comes from accepting a report.
+5. Tap a phone number to call the ranger.
 
-Statuses follow the work automatically:
+### Sending a ranger to a report
 
-- assigning a ranger sets them to **On a report** and moves an open event to **In progress**
-- closing the event, or reassigning it, makes the ranger **Available** again when they have no other open events
-- reopening a closed event puts its ranger back on it, unless they went off duty
-- a ranger who still handles open events cannot be removed
+Open an event and choose a ranger under **Ranger**. Only rangers who are available and on shift can be chosen; the others are listed with the reason, such as "off duty" or "waiting to answer another offer". You can add instructions for the ranger.
 
-Every assignment and removal is recorded in the event's history.
+- **A ranger with the app** gets the report as an offer and a phone notification. The event shows **Waiting for the ranger to answer** until they reply. If they accept, the event moves to **In progress** and the ranger to **On a report**. If they decline, their reason reaches you in the bell and as a pop-up, and the event is free to send to someone else. An offer that is not answered within 10 minutes expires, and both sides are told.
+- **A ranger without the app** is marked as on the report right away. Call them to let them know.
+- **Send someone else** replaces the current ranger; **Withdraw** or **Take off** frees them.
+- When the ranger marks the report handled, the event closes with their note. If they hand it back, it returns to **Open** with their reason. Closing the event yourself finishes the ranger's work too.
+
+Every offer, answer, and change is recorded in the event's history.
+
+## Ranger Workflow In The Android App
+
+1. Open the app and tap the shield button at the top of the **Today** screen.
+2. Sign in with the email and password your manager gave you. Signing in starts your shift, so your manager sees you as available, unless you still have a report you accepted earlier.
+3. Allow notifications when asked, so new reports reach you while the app is in the background.
+4. The status pill at the top of **Today** and the **Duty** tab show what your manager sees: **Available**, **Not available**, **On a report**, or **Off shift**.
+5. Use the switch on the **Duty** tab to become not available and available again, and **End shift** or **Start shift** as needed. Becoming not available or ending the shift declines an offer that is still waiting.
+6. When a report is sent to you, open it from the notification or the **Duty** tab. Read the manager's instructions, check the map, and choose **Accept** or **Decline**. Declining asks for a reason, with quick choices.
+7. While you are on a report: **Map** pins it on the map, **Navigate** opens directions, **Mark handled** closes it with an optional note, and **Hand back** returns it to your manager with a reason.
+8. **Sign out** ends your shift. If you are still on a report, it stays yours and your manager sees that.
 
 ## Traveler Workflow In The Android App
 
@@ -224,6 +250,8 @@ Expected outcome:
 - the backend receives a traveler-origin event report
 - uploaded attachments are stored in local development media storage
 - the mobile app refreshes traveler-visible hazards afterward
+- the report appears under **Your reports** on the **Today** screen, as **Not handled yet**, **Being handled**, or **Handled**
+- every alert shows the same status, and the **Alerts** screen lists what was handled in the last day
 
 ## Cross-System Workflows
 
@@ -238,8 +266,8 @@ Expected outcome:
 
 1. Traveler submits a report from the Android app.
 2. Mobile app uploads the report to `/api/public/reports`.
-3. Backend creates a traveler-origin event and stores attachments.
-4. Staff can later review and manage that event through backend-powered workflows.
+3. Backend creates a traveler-origin event, stores attachments, and returns a receipt with a private tracking token.
+4. The app keeps the receipt on the phone for 30 days and asks `/api/public/reports/status` how far the report got. Only the status is returned, never who handles it.
 
 ### Assignment flow
 
@@ -251,15 +279,16 @@ Expected outcome:
 ### Ranger dispatch flow
 
 1. A traveler report or a staff event appears in the manager's control center.
-2. The manager opens it and assigns an available ranger from the same reserve.
-3. The manager calls the ranger, and the event moves to in progress.
-4. When the manager closes the event, the ranger becomes available for the next one.
+2. The manager opens it and sends an available ranger from the same reserve, with optional instructions.
+3. The ranger's phone shows a notification, and the **Duty** tab shows the offer.
+4. The ranger accepts: the event moves to in progress, the ranger to on a report, and the manager sees it within seconds. Or the ranger declines with a reason, and the manager sends someone else.
+5. The ranger marks the report handled: the event closes, the ranger is available again, and travelers see it as handled.
 
 ## Storage And Data Notes
 
 - PostgreSQL stores reserves, users, assignments, requests, events, and logs.
 - Traveler media uploads are stored on local disk during development.
-- The mobile app only talks to public endpoints and does not require authentication.
+- For travelers, the mobile app only talks to public endpoints and does not require authentication. A signed-in ranger also uses `/api/ranger/**` and `/api/notifications` with their own token, which stays valid for 14 days unless the manager resets the password or pauses access.
 - The web dashboard uses authenticated endpoints for admin and manager workflows.
 
 ## Common Troubleshooting
@@ -285,6 +314,20 @@ Check:
 
 - `OPEN_WEATHER_API_KEY` is set in `mobile-app/gradle.properties`
 
+### A ranger cannot sign in to the app
+
+Check:
+
+- the manager gave the ranger app access on the **Rangers** page, and access is not paused
+- the ranger uses the email and password the manager set (staff accounts are rejected in the app)
+
+### A ranger does not get phone notifications
+
+Check:
+
+- notifications are allowed for the app in the phone settings
+- the ranger is signed in and on shift; the app checks for new reports every 15 seconds while open and every minute in the background while on shift. Instant delivery to a closed app needs push messaging, which is not set up yet (see the README).
+
 ### Camera photo attachment fails
 
 Check:
@@ -303,8 +346,10 @@ If you need to present the system in class or in a final demo:
 5. Publish the event.
 6. Switch to the Android app and show the hazard appearing on the map.
 7. Submit a traveler report with a description and optional photo.
-8. Back in the dashboard, open the new report, assign an available ranger, and show the ranger's status change on the Rangers page.
-9. Close the report and show the ranger becoming available again.
+8. Sign in to the Android app as `dana.peretz@reserve.local` (shield button on **Today**).
+9. Back in the dashboard, open the new report and send Dana with a short instruction. Show **Waiting for Dana Peretz to answer**.
+10. On the phone, open the notification, accept, then **Mark handled** with a note. Show the dashboard update and the pop-up.
+11. Sign out of the ranger account and show the report as **Handled** under **Your reports**.
 
 ## Summary
 
@@ -312,5 +357,6 @@ The full system works as a loop:
 
 - admins manage reserve ownership
 - managers create and publish operational events
-- travelers consume public updates and send field reports
+- managers send rangers, who accept and finish the work from the app
+- travelers consume public updates, send field reports, and see them handled
 - the backend ties those workflows together through authenticated staff APIs and public traveler APIs
