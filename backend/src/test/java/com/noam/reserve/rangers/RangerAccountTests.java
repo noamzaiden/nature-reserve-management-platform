@@ -57,7 +57,8 @@ class RangerAccountTests extends AbstractHttpTest {
     void setUp() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         manager = saveUser("Account Manager", "account.manager." + suffix + "@example.com", UserRole.MANAGER);
-        Reserve reserve = reserveRepository.findByManagerIsNullOrderByNameAsc().get(0);
+        // HTTP tests commit their data, so they all share one reserve instead of using up others
+        Reserve reserve = reserveRepository.findByNameIgnoreCase("Rosh HaNikra Nature Reserve").orElseThrow();
         reserve.setManager(manager);
         reserveRepository.save(reserve);
 

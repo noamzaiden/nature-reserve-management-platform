@@ -42,11 +42,13 @@ public class RangerService {
     private final CurrentUserService currentUserService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RangerStatusService rangerStatusService;
 
     public RangerService(RangerRepository rangerRepository, ReserveRepository reserveRepository,
                          EventAssignmentRepository assignmentRepository, AssignmentService assignmentService,
                          CurrentUserService currentUserService,
-                         UserRepository userRepository, PasswordEncoder passwordEncoder) {
+                         UserRepository userRepository, PasswordEncoder passwordEncoder,
+                         RangerStatusService rangerStatusService) {
         this.rangerRepository = rangerRepository;
         this.reserveRepository = reserveRepository;
         this.assignmentRepository = assignmentRepository;
@@ -54,6 +56,7 @@ public class RangerService {
         this.currentUserService = currentUserService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.rangerStatusService = rangerStatusService;
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +82,9 @@ public class RangerService {
         RangerStatus status = request.getStatus() == null ? RangerStatus.AVAILABLE : request.getStatus();
         rejectManualAssignmentStatus(status);
         Ranger ranger = new Ranger(reserve, request.getFullName().trim(), phone, normalizeText(request.getNotes()), status);
-        return toResponse(rangerRepository.save(ranger), List.of());
+        Ranger saved = rangerRepository.save(ranger);
+        rangerStatusService.recordFirstStatus(saved, StatusSource.MANAGER);
+        return toResponse(saved, List.of());
     }
 
     @Transactional
@@ -221,7 +226,7 @@ public class RangerService {
             assignmentService.withdrawPendingOffer(ranger, currentUserService.getRequiredUser(),
                     "Marked " + status.label() + " by the manager");
         }
-        ranger.changeStatus(status);
+        rangerStatusService.change(ranger, status, StatusSource.MANAGER);
     }
 
     private void rejectManualAssignmentStatus(RangerStatus status) {
@@ -284,12 +289,14 @@ public class RangerService {
                 ranger.getNotes(),
                 ranger.getStatus(),
                 ranger.getStatusUpdatedAt(),
-                toAccountDto(ranger.getUser()),
+                ranger.getStatusChangedBy(),
+                toAccountDto(ranger),
                 assignments
         );
     }
 
-    private RangerAccountDto toAccountDto(User account) {
-        return account == null ? null : new RangerAccountDto(account.getEmail(), account.isEnabled());
+    private RangerAccountDto toAccountDto(Ranger ranger) {
+        User account = ranger.getUser();
+        return account == null ? null : new RangerAccountDto(account.getEmail(), account.isEnabled(), ranger.getLastSeenAt());
     }
 }

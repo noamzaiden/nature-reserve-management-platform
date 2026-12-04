@@ -15,12 +15,15 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 
 // A field ranger of one reserve; rangers have no sign-in account yet
+// only changed columns are written, so presence updates and status changes never overwrite each other
 @Entity
 @Table(name = "rangers")
+@DynamicUpdate
 public class Ranger {
 
     @Id
@@ -52,6 +55,14 @@ public class Ranger {
     @Column(name = "status_updated_at", nullable = false)
     private Instant statusUpdatedAt = Instant.now();
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status_changed_by", nullable = false, length = 20)
+    private StatusSource statusChangedBy = StatusSource.MANAGER;
+
+    // when the ranger's app last reached the server
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -64,7 +75,7 @@ public class Ranger {
         this.fullName = fullName;
         this.phone = phone;
         this.notes = notes;
-        changeStatus(status);
+        changeStatus(status, StatusSource.MANAGER);
     }
 
     // Getters and Setters
@@ -81,14 +92,18 @@ public class Ranger {
     public void setNotes(String notes) { this.notes = notes; }
     public RangerStatus getStatus() { return status; }
     public Instant getStatusUpdatedAt() { return statusUpdatedAt; }
+    public StatusSource getStatusChangedBy() { return statusChangedBy; }
+    public Instant getLastSeenAt() { return lastSeenAt; }
     public Instant getCreatedAt() { return createdAt; }
 
-    // keeps the time of the last real change, so "since 10:30" stays accurate
-    public void changeStatus(RangerStatus newStatus) {
+    // use RangerStatusService, which also writes the status log; returns false when nothing changed
+    boolean changeStatus(RangerStatus newStatus, StatusSource source) {
         if (newStatus == null || newStatus == status) {
-            return;
+            return false;
         }
         status = newStatus;
+        statusChangedBy = source;
         statusUpdatedAt = Instant.now();
+        return true;
     }
 }

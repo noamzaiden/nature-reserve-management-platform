@@ -9,6 +9,8 @@ import com.noam.reserve.events.EventStatus;
 import com.noam.reserve.rangers.Ranger;
 import com.noam.reserve.rangers.RangerRepository;
 import com.noam.reserve.rangers.RangerStatus;
+import com.noam.reserve.rangers.RangerStatusService;
+import com.noam.reserve.rangers.StatusSource;
 import com.noam.reserve.users.User;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,15 +31,18 @@ public class AssignmentService {
 
     private final EventAssignmentRepository assignmentRepository;
     private final RangerRepository rangerRepository;
+    private final RangerStatusService rangerStatusService;
     private final EventLogRepository eventLogRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final long offerTimeoutMinutes;
 
     public AssignmentService(EventAssignmentRepository assignmentRepository, RangerRepository rangerRepository,
+                             RangerStatusService rangerStatusService,
                              EventLogRepository eventLogRepository, ApplicationEventPublisher eventPublisher,
                              @Value("${app.assignments.offer-timeout-minutes:10}") long offerTimeoutMinutes) {
         this.assignmentRepository = assignmentRepository;
         this.rangerRepository = rangerRepository;
+        this.rangerStatusService = rangerStatusService;
         this.eventLogRepository = eventLogRepository;
         this.eventPublisher = eventPublisher;
         this.offerTimeoutMinutes = offerTimeoutMinutes;
@@ -206,7 +211,7 @@ public class AssignmentService {
     private void accept(EventAssignment assignment, User actor) {
         Event event = assignment.getEvent();
         assignment.accept();
-        assignment.getRanger().changeStatus(RangerStatus.ON_ASSIGNMENT);
+        rangerStatusService.change(assignment.getRanger(), RangerStatus.ON_ASSIGNMENT, StatusSource.SYSTEM);
         if (event.getStatus() == EventStatus.OPEN) {
             event.setStatus(EventStatus.IN_PROGRESS);
             log(event, "STATUS_UPDATED", "OPEN to IN_PROGRESS", actor);
@@ -258,7 +263,7 @@ public class AssignmentService {
     // only a status that came from the work is undone; a ranger marked busy or off duty stays that way
     private void freeRanger(Ranger ranger) {
         if (ranger.getStatus() == RangerStatus.ON_ASSIGNMENT) {
-            ranger.changeStatus(RangerStatus.AVAILABLE);
+            rangerStatusService.change(ranger, RangerStatus.AVAILABLE, StatusSource.SYSTEM);
         }
     }
 
