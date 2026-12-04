@@ -1,0 +1,11 @@
+package com.noam.reserve.notifications;
+
+public enum NotificationType {
+    ASSIGNMENT_OFFERED,
+    ASSIGNMENT_ACCEPTED,
+    ASSIGNMENT_DECLINED,
+    ASSIGNMENT_COMPLETED,
+    ASSIGNMENT_RELEASED,
+    ASSIGNMENT_CANCELLED,
+    ASSIGNMENT_EXPIRED
+}
