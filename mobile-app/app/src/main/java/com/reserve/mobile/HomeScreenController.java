@@ -22,8 +22,6 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 
 import java.text.DateFormat;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -991,25 +989,22 @@ final class HomeScreenController {
     }
 
     private String formatAge(String createdAt) {
-        if (createdAt == null || createdAt.length() < 19) {
+        long createdMillis = TimeUtils.parseServerTimeMillis(createdAt);
+        if (createdMillis < 0L) {
             return activity.getString(R.string.time_now);
         }
-        try {
-            Date created = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(createdAt.substring(0, 19));
-            long minutes = Math.max(0L, (System.currentTimeMillis() - created.getTime()) / 60000L);
-            if (minutes < 1L) {
-                return activity.getString(R.string.time_now);
-            }
-            if (minutes < 60L) {
-                return activity.getString(R.string.time_minutes, (int) minutes);
-            }
-            if (minutes < 1440L) {
-                return activity.getString(R.string.time_hours, (int) (minutes / 60L));
-            }
-            return activity.getString(R.string.time_days, (int) (minutes / 1440L));
-        } catch (ParseException exception) {
+
+        long minutes = Math.max(0L, (System.currentTimeMillis() - createdMillis) / 60000L);
+        if (minutes < 1L) {
             return activity.getString(R.string.time_now);
         }
+        if (minutes < 60L) {
+            return activity.getString(R.string.time_minutes, (int) minutes);
+        }
+        if (minutes < 1440L) {
+            return activity.getString(R.string.time_hours, (int) (minutes / 60L));
+        }
+        return activity.getString(R.string.time_days, (int) (minutes / 1440L));
     }
 
     private String formatDuration(long seconds) {
