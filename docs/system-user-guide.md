@@ -39,7 +39,25 @@ Uses the Android app to:
 - optionally view local weather
 - submit field reports with optional media
 
-## Local Startup
+## Quick Start With Docker
+
+From the repository root:
+
+```bash
+cp .env.example .env    # then set the passwords, JWT secret, and Google Maps key
+docker compose up --build
+```
+
+- Dashboard: `http://localhost:5173`
+- API: `http://localhost:8080` (the Android emulator reaches it as `10.0.2.2:8080`)
+
+With `DEMO_DATA_ENABLED=true`, sample managers, events, and places are created on first start. Demo managers sign in with `DEMO_DATA_PASSWORD` (default `ReserveDemo2026!`):
+
+- `maya.levi@reserve.local`: Mount Carmel and Hai-Bar Carmel
+- `daniel.cohen@reserve.local`: Ein Gedi and Makhtesh Ramon
+- `noa.bendavid@reserve.local`: no reserve yet, with a pending request
+
+## Local Development Startup
 
 ### 1. Start PostgreSQL
 
@@ -91,8 +109,8 @@ VITE_API_BASE_URL=http://localhost:8080
 
 ### 4. Start the Android app
 
-1. Open `mobile-app` in Android Studio.
-2. Create `mobile-app/.gradle-user/gradle.properties` using `mobile-app/gradle.properties.example` as the reference.
+1. Open `mobile-app` in Android Studio, or build from the command line with `gradlew assembleDebug`.
+2. Copy `mobile-app/gradle.properties.example` to `mobile-app/gradle.properties`.
 3. Set your local values:
 
 ```properties
@@ -188,8 +206,8 @@ Expected outcome:
 
 1. Manager creates an event in the web dashboard.
 2. Manager publishes the event.
-3. Backend exposes it through `/api/public/events`.
-4. Mobile app polls the public endpoint and renders the event on the map.
+3. Backend includes it in `/api/public/feed`.
+4. The mobile app syncs the feed every 30 seconds while it is open and shows the event on the map and in the alert list.
 
 ### Traveler report flow
 
@@ -233,7 +251,7 @@ Check:
 
 Check:
 
-- `OPEN_WEATHER_API_KEY` is set in `mobile-app/.gradle-user/gradle.properties`
+- `OPEN_WEATHER_API_KEY` is set in `mobile-app/gradle.properties`
 
 ### Camera photo attachment fails
 

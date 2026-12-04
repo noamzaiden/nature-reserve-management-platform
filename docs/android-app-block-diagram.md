@@ -12,8 +12,7 @@ Draw.io source:
 Related docs:
 
 - [Mobile App Architecture and Planning Document](./mobile-app-planning.md)
-- [Mobile App Programmer Guide](./mobile-app-programmer-guide.md)
-- [MainActivity Workflow](./main-activity-workflow.md)
+- [Mobile App UML Class Diagram](./mobile-app-uml-class-diagram.md)
 
 ## High-Level Block Diagram
 
@@ -21,9 +20,9 @@ Related docs:
 flowchart TB
     Traveler[Traveler]
     MainScreen[MainActivity + activity_main.xml]
-    Controllers[Controllers and workflow helpers<br/>MapController<br/>MapToggleUiController<br/>LocationController<br/>ReserveStateResolver<br/>WeatherUiController<br/>EventPollingController<br/>EventReportUiController<br/>ReportMediaController<br/>ReportSubmissionController]
-    ApiClients[Integration API clients<br/>ReserveApiClient<br/>ReportApiClient<br/>WeatherApiClient]
-    Models[Models<br/>Reserve / AreaBounds / Event / Poi<br/>ReserveState / TravelerReportData<br/>WeatherCurrent / WeatherHourlyForecast]
+    Controllers[Controllers and workflow helpers<br/>MapController<br/>MapToggleUiController<br/>LocationController<br/>ReserveStateResolver<br/>WeatherUiController<br/>HomeScreenController<br/>EventReportUiController<br/>ReportMediaController<br/>ReportSubmissionController]
+    ApiClients[Integration and storage<br/>ApiHttp / ReserveApiClient<br/>TravelerFeedStore - disk cache<br/>ReportApiClient / ReportImageCompressor<br/>WeatherApiClient]
+    Models[Models<br/>TravelerFeed / Reserve / AreaBounds / Event / Poi<br/>ReserveState / TravelerReportData<br/>WeatherCurrent / WeatherHourlyForecast]
     Resources[Resources and config<br/>strings / dimens / drawables / raw map styles<br/>AndroidManifest / BuildConfig / FileProvider paths]
     External[Android and external services<br/>Google Maps SDK / Fused Location Provider<br/>FileProvider / Backend public API / OpenWeather]
 
@@ -52,52 +51,47 @@ flowchart TB
 The normal runtime path is:
 
 1. Android launches `MainActivity`.
-2. `MainActivity` binds the layout, builds controllers and API clients, and starts reserve loading.
-3. The map fragment returns a `GoogleMap` through `onMapReady(...)`.
-4. `LocationController` begins GPS tracking.
-5. `ReserveApiClient` loads reserves, hazards, and POIs.
-6. `ReserveStateResolver` computes whether the traveler is inside a reserve.
-7. `MapController` renders reserve polygons, hazards, and optional POIs.
-8. `WeatherUiController` optionally loads weather if the traveler enables it.
-9. `ReportMediaController`, `EventReportUiController`, `ReportSubmissionController`, and `ReportApiClient` support report creation and upload.
-10. `EventPollingController` keeps hazard data refreshed in the background.
+2. `MainActivity` binds the layout, builds controllers and API clients, and asks `TravelerFeedStore` for the feed saved on disk, so the screens fill in right away.
+3. In `onStart`, the store syncs with `GET /api/public/feed`, sending the last ETag. An unchanged feed comes back as an empty `304`.
+4. The map fragment returns a `GoogleMap` through `onMapReady(...)`, and `LocationController` begins GPS tracking.
+5. `ReserveStateResolver` works out whether the traveler is inside a reserve.
+6. `HomeScreenController` and `MapController` render alerts, places, and the reserve boundary.
+7. `WeatherUiController` loads weather for the traveler's location.
+8. `ReportMediaController`, `ReportSubmissionController`, and `ReportApiClient` build a report. Photos are compressed by `ReportImageCompressor`, and the upload is streamed.
+9. While the app is in the foreground it syncs every 30 seconds. After a failure it retries after 5, 10, 20, 40, then 60 seconds. In `onStop` syncing pauses.
 
 ## Workflow Diagram
 
 ```mermaid
 flowchart TB
     A[App launch] --> B[MainActivity.onCreate]
-    B --> C[Bind views and wire buttons]
-    B --> D[Build controllers and API clients]
-    B --> E[Load reserves on executor]
+    B --> C[Bind views and build controllers]
+    B --> D[TravelerFeedStore.loadCached]
+    D --> E[Show saved feed]
     B --> F[Request map async]
 
-    F --> G[onMapReady]
-    G --> H[Attach map and set listeners]
-    G --> I[Start location tracking]
+    G[onStart] --> H[TravelerFeedStore.sync with If-None-Match]
+    H -->|200| I[Save feed to disk and apply it]
+    H -->|304| J[Keep current data]
+    H -->|error| K[Show offline banner and back off]
+    I --> L[Schedule next sync in 30 s]
+    J --> L
+    K --> M[Retry in 5 to 60 s]
+    L --> H
+    M --> H
 
-    E --> J[ReserveApiClient.loadReserves]
-    J --> K[Populate reserve spinner]
-    K --> L[Load hazards]
-    K --> M[Load POIs]
+    F --> N[onMapReady]
+    N --> O[Start location tracking]
+    O --> P[ReserveStateResolver.resolve]
+    I --> P
+    P --> Q[Refresh home, alerts, map, and weather]
 
-    I --> N[LocationController updates location]
-    N --> O[ReserveStateResolver.resolve]
-    O --> P[Refresh hint text, hazard count, report location, map, weather]
+    R[Traveler submits a report] --> S[ReportSubmissionController]
+    S --> T[Compress photos and stream the upload]
+    T --> U[Reset the form and sync now]
+    U --> H
 
-    L --> Q[ReserveApiClient.loadPublishedHazards]
-    Q --> R[MapController.refresh]
-    R --> S[EventPollingController.start]
-    S --> L
-
-    M --> R
-
-    T[Traveler opens report panel] --> U[Optional media or manual map point]
-    U --> V[ReportSubmissionController.submitReport]
-    V --> W[Fresh GPS if needed]
-    W --> X[ReportApiClient.submitTravelerReport]
-    X --> Y[Reset form and reload hazards]
-    Y --> L
+    V[onStop] --> W[Pause syncing]
 ```
 
 ## Workflow Notes
@@ -108,8 +102,9 @@ flowchart TB
   - report location label
   - optional weather refresh
   - camera recenter behavior
-- Hazard polling loops back into the hazard-load path every 15 seconds.
-- Report submission loops back into hazard loading so new traveler-origin events can appear after submission.
+- One feed request replaces the earlier per-reserve requests for events and POIs.
+- The saved feed means the app still shows alerts and places without signal, which is common inside reserves.
+- Report submission triggers an immediate sync.
 
 ## Why The Draw.io File Matters
 

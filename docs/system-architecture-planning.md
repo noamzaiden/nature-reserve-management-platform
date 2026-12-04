@@ -1,5 +1,7 @@
 # System Architecture Planning Document
 
+> This is the original planning document. For the current design, see the [backend](./backend-block-diagram.md), [web app](./web-app-block-diagram.md), and [Android app](./android-app-block-diagram.md) block diagrams.
+
 ## Purpose
 
 This document explains the high-level design of the full reserve management system and provides a high-level block diagram for planning, onboarding, and design discussions.
