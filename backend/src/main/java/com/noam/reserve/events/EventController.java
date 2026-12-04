@@ -1,7 +1,9 @@
 package com.noam.reserve.events;
 
+import com.noam.reserve.events.dto.EventHistoryEntryDto;
 import com.noam.reserve.events.dto.EventRequestDto;
 import com.noam.reserve.events.dto.EventResponseDto;
+import com.noam.reserve.events.dto.EventUpdateRequestDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -41,6 +43,19 @@ public class EventController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    @GetMapping("/{id}/history")
+    public ResponseEntity<List<EventHistoryEntryDto>> getEventHistory(@PathVariable Long id) {
+        return ResponseEntity.ok(eventService.getHistory(id));
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<EventResponseDto> updateEventDetails(
+            @PathVariable Long id,
+            @Valid @RequestBody EventUpdateRequestDto request
+    ) {
+        return ResponseEntity.ok(eventService.updateDetails(id, request));
+    }
+
     @PatchMapping("/{id}/status")
     public ResponseEntity<EventResponseDto> updateEventStatus(
             @PathVariable Long id,
@@ -64,7 +79,7 @@ public class EventController {
     ) {
         return ResponseEntity.ok(eventService.updatePublishState(id, published));
     }
-    
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteEvent(@PathVariable Long id) {
         eventService.delete(id);

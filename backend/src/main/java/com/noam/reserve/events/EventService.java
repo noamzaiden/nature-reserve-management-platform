@@ -2,7 +2,9 @@ package com.noam.reserve.events;
 
 import com.noam.reserve.common.errors.NotFoundException;
 import com.noam.reserve.events.dto.EventRequestDto;
+import com.noam.reserve.events.dto.EventHistoryEntryDto;
 import com.noam.reserve.events.dto.EventResponseDto;
+import com.noam.reserve.events.dto.EventUpdateRequestDto;
 import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
 import com.noam.reserve.events.mapper.EventMapper;
@@ -18,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -51,7 +54,7 @@ public class EventService {
         Reserve reserve = reserveRepository.findById(requestDto.getReserveId())
                 .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + requestDto.getReserveId()));
 
-        validateReserveAccess(reserve.getId());
+        validateManagerOf(reserve);
         validateCoordinatesInsideReserve(reserve, requestDto.getLatitude(), requestDto.getLongitude());
 
         Event event = eventMapper.toEntity(requestDto);
@@ -70,11 +73,9 @@ public class EventService {
         return eventMapper.toDto(savedEvent);
     }
 
+    @Transactional(readOnly = true)
     public EventResponseDto getById(Long id) {
-        Event event = eventRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Event not found with id: " + id));
-        validateReserveAccess(event.getReserve().getId());
-        return eventMapper.toDto(event);
+        return eventMapper.toDto(findAccessibleEvent(id));
     }
 
     @Transactional(readOnly = true)
@@ -154,48 +155,110 @@ public class EventService {
 
     @Transactional
     public EventResponseDto updateStatus(Long id, EventStatus status) {
-        Event event = eventRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Event not found with id: " + id));
-        validateReserveAccess(event.getReserve().getId());
-        event.setStatus(status);
-        if (status == EventStatus.CLOSED) {
-            event.setClosedAt(Instant.now());
-        } else {
-            event.setClosedAt(null);
+        Event event = findAccessibleEvent(id);
+        EventStatus previous = event.getStatus();
+        if (previous == status) {
+            return eventMapper.toDto(event);
         }
+
+        event.setStatus(status);
+        event.setClosedAt(status == EventStatus.CLOSED ? Instant.now() : null);
         Event saved = eventRepository.save(event);
-        createLog(saved, "STATUS_UPDATED", status.name(), currentUserEntity());
+        createLog(saved, "STATUS_UPDATED", previous.name() + " to " + status.name(), currentUserEntity());
         return eventMapper.toDto(saved);
     }
 
     @Transactional
     public EventResponseDto updatePriority(Long id, EventPriority priority) {
-        Event event = eventRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Event not found with id: " + id));
-        validateReserveAccess(event.getReserve().getId());
+        Event event = findAccessibleEvent(id);
+        EventPriority previous = event.getPriority();
+        if (previous == priority) {
+            return eventMapper.toDto(event);
+        }
+
         event.setPriority(priority);
         Event saved = eventRepository.save(event);
-        createLog(saved, "PRIORITY_UPDATED", priority.name(), currentUserEntity());
+        createLog(saved, "PRIORITY_UPDATED", previous.name() + " to " + priority.name(), currentUserEntity());
         return eventMapper.toDto(saved);
     }
 
     @Transactional
     public EventResponseDto updatePublishState(Long id, boolean published) {
-        Event event = eventRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Event not found with id: " + id));
-        validateReserveAccess(event.getReserve().getId());
+        Event event = findAccessibleEvent(id);
+        if (event.isPublishedToTravelers() == published) {
+            return eventMapper.toDto(event);
+        }
+
         event.setPublishedToTravelers(published);
         Event saved = eventRepository.save(event);
-        createLog(saved, "PUBLISH_STATE_UPDATED", Boolean.toString(published), currentUserEntity());
+        createLog(saved, "PUBLISH_STATE_UPDATED", published ? "Published to travelers" : "Hidden from travelers",
+                currentUserEntity());
         return eventMapper.toDto(saved);
+    }
+
+    // lets a manager correct a report, for example before publishing it to travelers
+    @Transactional
+    public EventResponseDto updateDetails(Long id, EventUpdateRequestDto request) {
+        Event event = findAccessibleEvent(id);
+        List<String> changes = new ArrayList<>();
+
+        if (request.getType() != null && request.getType() != event.getType()) {
+            changes.add("type " + event.getType().name() + " to " + request.getType().name());
+            event.setType(request.getType());
+        }
+        if (request.getDescription() != null && !request.getDescription().trim().equals(nullToEmpty(event.getDescription()))) {
+            changes.add("description");
+            event.setDescription(request.getDescription().trim());
+        }
+        if (request.getLatitude() != null || request.getLongitude() != null) {
+            if (request.getLatitude() == null || request.getLongitude() == null) {
+                throw new IllegalArgumentException("Latitude and longitude must be updated together");
+            }
+            validateCoordinatesInsideReserve(event.getReserve(), request.getLatitude(), request.getLongitude());
+            if (!request.getLatitude().equals(event.getLatitude()) || !request.getLongitude().equals(event.getLongitude())) {
+                changes.add("location");
+                event.setLatitude(request.getLatitude());
+                event.setLongitude(request.getLongitude());
+            }
+        }
+
+        if (changes.isEmpty()) {
+            return eventMapper.toDto(event);
+        }
+        Event saved = eventRepository.save(event);
+        createLog(saved, "DETAILS_UPDATED", "Changed " + String.join(", ", changes), currentUserEntity());
+        return eventMapper.toDto(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventHistoryEntryDto> getHistory(Long id) {
+        findAccessibleEvent(id);
+        return eventLogRepository.findByEventIdOrderByCreatedAtDescIdDesc(id).stream()
+                .map(log -> new EventHistoryEntryDto(
+                        log.getId(),
+                        log.getAction(),
+                        log.getNote(),
+                        log.getPerformedBy() == null ? null : log.getPerformedBy().getName(),
+                        log.getCreatedAt()
+                ))
+                .toList();
     }
 
     @Transactional
     public void delete(Long id) {
+        Event event = findAccessibleEvent(id);
+        eventRepository.delete(event);
+    }
+
+    private Event findAccessibleEvent(Long id) {
         Event event = eventRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Event not found with id: " + id));
-        validateReserveAccess(event.getReserve().getId());
-        eventRepository.deleteById(id);
+        validateManagerOf(event.getReserve());
+        return event;
+    }
+
+    private String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private void validateCoordinatesInsideReserve(Reserve reserve, Double lat, Double lon) {
@@ -213,9 +276,13 @@ public class EventService {
     }
 
     private void validateReserveAccess(Long reserveId) {
-        User currentUser = currentUserService.getRequiredUser();
         Reserve reserve = reserveRepository.findById(reserveId)
                 .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + reserveId));
+        validateManagerOf(reserve);
+    }
+
+    private void validateManagerOf(Reserve reserve) {
+        User currentUser = currentUserService.getRequiredUser();
         if (reserve.getManager() == null || !reserve.getManager().getId().equals(currentUser.getId())) {
             throw new AccessDeniedException("No access to requested reserve");
         }

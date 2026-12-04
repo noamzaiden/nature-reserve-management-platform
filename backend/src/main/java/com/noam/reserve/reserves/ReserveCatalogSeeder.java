@@ -2,13 +2,16 @@ package com.noam.reserve.reserves;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.Set;
 
+// runs before the demo data loader, which needs the catalog
 @Component
+@Order(10)
 public class ReserveCatalogSeeder implements ApplicationRunner {
 
     private final ReserveRepository reserveRepository;
