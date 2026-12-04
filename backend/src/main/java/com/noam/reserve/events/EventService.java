@@ -115,7 +115,7 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponseDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
+    public PublicEventDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
         Reserve reserve = reserveRepository.findById(requestDto.getReserveId())
                 .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + requestDto.getReserveId()));
         if (reserve.getManager() == null) {
@@ -149,7 +149,7 @@ public class EventService {
 
         Event savedEvent = eventRepository.save(event);
         createLog(savedEvent, "TRAVELER_REPORT_CREATED", requestDto.getDescription(), null);
-        return eventMapper.toDto(savedEvent);
+        return eventMapper.toPublicDto(savedEvent);
     }
 
     @Transactional

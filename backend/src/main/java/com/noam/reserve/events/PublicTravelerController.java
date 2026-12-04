@@ -1,6 +1,5 @@
 package com.noam.reserve.events;
 
-import com.noam.reserve.events.dto.EventResponseDto;
 import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
 import com.noam.reserve.events.dto.TravelerFeedDto;
@@ -12,6 +11,7 @@ import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
@@ -71,11 +71,11 @@ public class PublicTravelerController {
     }
 
     @PostMapping(value = "/reports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<EventResponseDto> submitTravelerReport(
+    public ResponseEntity<PublicEventDto> submitTravelerReport(
             @Valid @ModelAttribute TravelerEventReportRequestDto request,
             @RequestPart(name = "attachments", required = false) List<MultipartFile> attachments
     ) {
-        return ResponseEntity.ok(eventService.createTravelerReport(request, attachments));
+        return ResponseEntity.status(HttpStatus.CREATED).body(eventService.createTravelerReport(request, attachments));
     }
 
     // stored names are random UUIDs, so a file never changes and can be cached for a long time
