@@ -20,11 +20,14 @@ public class EventController {
     }
 
     @GetMapping
-    public ResponseEntity<List<EventResponseDto>> getEvents(@RequestParam(required = false) Long reserveId) {
+    public ResponseEntity<List<EventResponseDto>> getEvents(
+            @RequestParam(required = false) Long reserveId,
+            @RequestParam(defaultValue = "30") int closedWithinDays
+    ) {
         if (reserveId != null) {
             return ResponseEntity.ok(eventService.getByReserveId(reserveId));
         }
-        return ResponseEntity.ok(eventService.getAll());
+        return ResponseEntity.ok(eventService.getRecentForCurrentManager(closedWithinDays));
     }
 
     @GetMapping("/{id}")

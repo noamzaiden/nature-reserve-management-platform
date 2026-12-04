@@ -8,6 +8,7 @@ import com.noam.reserve.common.errors.NotFoundException;
 import com.noam.reserve.events.Event;
 import com.noam.reserve.events.EventRepository;
 import com.noam.reserve.events.EventStatus;
+import com.noam.reserve.events.ReserveEventCounts;
 import com.noam.reserve.events.mapper.EventMapper;
 import com.noam.reserve.requests.ReserveCreationRequest;
 import com.noam.reserve.requests.ReserveCreationRequestRepository;
@@ -25,7 +26,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class AdminService {
@@ -83,10 +86,10 @@ public class AdminService {
     public List<AdminReserveSummaryDto> getReserveSummaries(String search, Long managerUserId, String region, Boolean hasOpenEvents, Boolean active) {
         currentUserService.getRequiredAdmin();
 
-        List<Event> allEvents = eventRepository.findAll();
+        Map<Long, ReserveEventCounts> countsByReserveId = loadEventCounts();
 
         return reserveRepository.findAllByOrderByNameAsc().stream()
-                .map(reserve -> toReserveSummary(reserve, allEvents))
+                .map(reserve -> toReserveSummary(reserve, countsByReserveId.get(reserve.getId())))
                 .filter(summary -> matchesSummary(summary, search, managerUserId, region, hasOpenEvents, active))
                 .toList();
     }
@@ -129,7 +132,7 @@ public class AdminService {
 
         Reserve savedReserve = reserveRepository.save(reserve);
         resolveRequestIfPresent(request.reserveRequestId(), savedReserve.getManager() == null ? ReserveRequestStatus.OPEN : ReserveRequestStatus.APPROVED);
-        return toReserveSummary(savedReserve, eventRepository.findAll());
+        return toReserveSummary(savedReserve, loadEventCounts().get(savedReserve.getId()));
     }
 
     private boolean matchesSummary(AdminReserveSummaryDto summary, String search, Long managerUserId, String region, Boolean hasOpenEvents, Boolean active) {
@@ -148,15 +151,10 @@ public class AdminService {
         return matchesSearch && matchesManager && matchesRegion && matchesOpenEvents && matchesActive;
     }
 
-    private AdminReserveSummaryDto toReserveSummary(Reserve reserve, List<Event> allEvents) {
+    private AdminReserveSummaryDto toReserveSummary(Reserve reserve, ReserveEventCounts counts) {
         User manager = reserve.getManager();
-        List<Event> reserveEvents = allEvents.stream()
-                .filter(event -> event.getReserve().getId().equals(reserve.getId()))
-                .toList();
-
-        long openEvents = reserveEvents.stream()
-                .filter(event -> event.getStatus() != EventStatus.CLOSED)
-                .count();
+        long totalEvents = counts == null ? 0L : counts.getTotalEvents();
+        long openEvents = counts == null || counts.getOpenEvents() == null ? 0L : counts.getOpenEvents();
 
         return new AdminReserveSummaryDto(
                 reserve.getId(),
@@ -170,10 +168,18 @@ public class AdminService {
                 reserve.getCenterLatitude(),
                 reserve.getCenterLongitude(),
                 manager != null,
-                reserveEvents.size(),
+                totalEvents,
                 openEvents,
                 reserve.getCreatedAt()
         );
+    }
+
+    private Map<Long, ReserveEventCounts> loadEventCounts() {
+        Map<Long, ReserveEventCounts> countsByReserveId = new HashMap<>();
+        for (ReserveEventCounts counts : eventRepository.countEventsByReserve(EventStatus.CLOSED)) {
+            countsByReserveId.put(counts.getReserveId(), counts);
+        }
+        return countsByReserveId;
     }
 
     private AreaDto toAreaDto(Area area) {

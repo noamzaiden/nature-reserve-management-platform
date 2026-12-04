@@ -17,10 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
 public class EventService {
+
+    private static final int MAX_CLOSED_HISTORY_DAYS = 365;
 
     private final EventRepository eventRepository;
     private final ReserveRepository reserveRepository;
@@ -75,9 +78,11 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
-    public List<EventResponseDto> getAll() {
+    public List<EventResponseDto> getRecentForCurrentManager(int closedWithinDays) {
         User currentUser = currentUserService.getRequiredUser();
-        return eventRepository.findByReserveManagerId(currentUser.getId()).stream()
+        int days = Math.max(0, Math.min(closedWithinDays, MAX_CLOSED_HISTORY_DAYS));
+        Instant closedSince = Instant.now().minus(days, ChronoUnit.DAYS);
+        return eventRepository.findRecentForManager(currentUser.getId(), EventStatus.CLOSED, closedSince).stream()
                 .map(eventMapper::toDto)
                 .toList();
     }
