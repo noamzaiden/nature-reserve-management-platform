@@ -22,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -96,6 +98,23 @@ class TravelerFeedTests extends AbstractHttpTest {
         assertTrue(feed.reserves().stream().anyMatch(reserve -> reserve.getId().equals(activeReserve.getId())));
         assertFalse(feed.reserves().stream().anyMatch(reserve -> reserve.getId().equals(inactiveReserve.getId())));
         assertTrue(feed.pois().stream().anyMatch(poi -> poi.name().equals("Spring") && poi.typeName().equals("Water Point")));
+    }
+
+    @Test
+    @Transactional
+    void handledEventsStayVisibleForADay() {
+        Reserve activeReserve = reserveRepository.findByManagerIsNullOrderByNameAsc().get(0);
+        activeReserve.setManager(createManager());
+        Event handledToday = saveEvent(activeReserve, EventStatus.CLOSED, true);
+        handledToday.setClosedAt(Instant.now().minus(2, ChronoUnit.HOURS));
+        Event handledLastWeek = saveEvent(activeReserve, EventStatus.CLOSED, true);
+        handledLastWeek.setClosedAt(Instant.now().minus(7, ChronoUnit.DAYS));
+        eventRepository.flush();
+
+        List<Long> resolvedIds = travelerFeedService.getFeed().resolvedEvents().stream().map(PublicEventDto::id).toList();
+
+        assertTrue(resolvedIds.contains(handledToday.getId()));
+        assertFalse(resolvedIds.contains(handledLastWeek.getId()));
     }
 
     // Helper methods

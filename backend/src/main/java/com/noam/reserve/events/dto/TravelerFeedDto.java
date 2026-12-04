@@ -9,6 +9,7 @@ import java.util.List;
 public record TravelerFeedDto(
         List<ReserveResponseDto> reserves,
         List<PublicEventDto> events,
+        List<PublicEventDto> resolvedEvents,
         List<ReservePoiResponseDto> pois
 ) {
 }

@@ -9,6 +9,9 @@ import com.noam.reserve.events.dto.EventResponseDto;
 import com.noam.reserve.events.dto.EventUpdateRequestDto;
 import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
+import com.noam.reserve.events.dto.TravelerReportReceiptDto;
+import com.noam.reserve.events.dto.TravelerReportStatusDto;
+import com.noam.reserve.events.dto.TravelerReportStatusRequestDto;
 import com.noam.reserve.events.mapper.EventMapper;
 import com.noam.reserve.reserves.Reserve;
 import com.noam.reserve.reserves.ReserveRepository;
@@ -19,15 +22,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class EventService {
 
     private static final int MAX_CLOSED_HISTORY_DAYS = 365;
+    private static final int RESOLVED_VISIBLE_HOURS = 24;
+    private static final int TRACKING_TOKEN_BYTES = 24;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final EventRepository eventRepository;
     private final ReserveRepository reserveRepository;
@@ -104,6 +114,27 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
+    public List<PublicEventDto> getRecentlyResolvedForTravelers() {
+        Instant since = Instant.now().minus(RESOLVED_VISIBLE_HOURS, ChronoUnit.HOURS);
+        return eventRepository.findRecentlyResolvedForTravelers(EventStatus.CLOSED, since).stream()
+                .map(eventMapper::toPublicDto)
+                .toList();
+    }
+
+    // only reports whose id and token both match are returned
+    @Transactional(readOnly = true)
+    public List<TravelerReportStatusDto> getTravelerReportStatuses(TravelerReportStatusRequestDto request) {
+        Map<String, Long> idsByToken = request.getReports().stream()
+                .collect(Collectors.toMap(TravelerReportStatusRequestDto.ReportReference::getToken,
+                        TravelerReportStatusRequestDto.ReportReference::getId, (first, second) -> first));
+        return eventRepository.findByTrackingTokenIn(idsByToken.keySet()).stream()
+                .filter(event -> event.getId().equals(idsByToken.get(event.getTrackingToken())))
+                .map(event -> new TravelerReportStatusDto(event.getId(), event.getType(), event.getStatus(),
+                        event.getUpdatedAt() == null ? event.getCreatedAt() : event.getUpdatedAt()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<PublicEventDto> getAllPublishedForTravelers() {
         return eventRepository.findPublishedOpenForActiveReserves(EventStatus.CLOSED).stream()
                 .map(eventMapper::toPublicDto)
@@ -111,7 +142,7 @@ public class EventService {
     }
 
     @Transactional
-    public PublicEventDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
+    public TravelerReportReceiptDto createTravelerReport(TravelerEventReportRequestDto requestDto, List<MultipartFile> attachments) {
         Reserve reserve = reserveRepository.findById(requestDto.getReserveId())
                 .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + requestDto.getReserveId()));
         if (reserve.getManager() == null) {
@@ -136,6 +167,7 @@ public class EventService {
         event.setDescription(requestDto.getDescription());
         event.setReporterName(requestDto.getReporterName());
         event.setPublishedToTravelers(false);
+        event.setTrackingToken(newTrackingToken());
         event.setLatitude(latitude);
         event.setLongitude(longitude);
 
@@ -145,7 +177,8 @@ public class EventService {
 
         Event savedEvent = eventRepository.save(event);
         createLog(savedEvent, "TRAVELER_REPORT_CREATED", requestDto.getDescription(), null);
-        return eventMapper.toPublicDto(savedEvent);
+        return new TravelerReportReceiptDto(savedEvent.getId(), savedEvent.getTrackingToken(), savedEvent.getType(),
+                savedEvent.getStatus(), savedEvent.getCreatedAt());
     }
 
     @Transactional
@@ -259,6 +292,12 @@ public class EventService {
         Event event = findAccessibleEvent(id);
         assignmentService.onEventDeleted(event);
         eventRepository.delete(event);
+    }
+
+    private String newTrackingToken() {
+        byte[] bytes = new byte[TRACKING_TOKEN_BYTES];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private Event findAccessibleEvent(Long id) {

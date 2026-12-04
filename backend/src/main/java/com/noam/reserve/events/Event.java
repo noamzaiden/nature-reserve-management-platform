@@ -71,6 +71,10 @@ public class Event {
     @Column(name = "closed_at")
     private Instant closedAt;
 
+    // lets the traveler who sent the report check its status
+    @Column(name = "tracking_token", length = 64)
+    private String trackingToken;
+
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<EventMedia> media = new ArrayList<>();
 
@@ -114,6 +118,8 @@ public class Event {
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
     public Instant getClosedAt() { return closedAt; }
+    public String getTrackingToken() { return trackingToken; }
+    public void setTrackingToken(String trackingToken) { this.trackingToken = trackingToken; }
     public void setClosedAt(Instant closedAt) { this.closedAt = closedAt; }
     public List<EventMedia> getMedia() { return media; }
     public void setMedia(List<EventMedia> media) { this.media = media; }

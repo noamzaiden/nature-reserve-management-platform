@@ -26,6 +26,7 @@ public class TravelerFeedService {
         return new TravelerFeedDto(
                 reserveService.getPublicReserves(),
                 eventService.getAllPublishedForTravelers(),
+                eventService.getRecentlyResolvedForTravelers(),
                 reservePoiService.getAllPublicPois()
         );
     }

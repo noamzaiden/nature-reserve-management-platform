@@ -3,6 +3,9 @@ package com.noam.reserve.events;
 import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
 import com.noam.reserve.events.dto.TravelerFeedDto;
+import com.noam.reserve.events.dto.TravelerReportReceiptDto;
+import com.noam.reserve.events.dto.TravelerReportStatusDto;
+import com.noam.reserve.events.dto.TravelerReportStatusRequestDto;
 import com.noam.reserve.reserves.ReservePoiService;
 import com.noam.reserve.reserves.dto.ReservePoiResponseDto;
 import com.noam.reserve.reserves.ReserveService;
@@ -71,11 +74,17 @@ public class PublicTravelerController {
     }
 
     @PostMapping(value = "/reports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<PublicEventDto> submitTravelerReport(
+    public ResponseEntity<TravelerReportReceiptDto> submitTravelerReport(
             @Valid @ModelAttribute TravelerEventReportRequestDto request,
             @RequestPart(name = "attachments", required = false) List<MultipartFile> attachments
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(eventService.createTravelerReport(request, attachments));
+    }
+
+    // a traveler checks the reports they sent from this device, using the tokens they received
+    @PostMapping("/reports/status")
+    public List<TravelerReportStatusDto> getReportStatuses(@Valid @RequestBody TravelerReportStatusRequestDto request) {
+        return eventService.getTravelerReportStatuses(request);
     }
 
     // stored names are random UUIDs, so a file never changes and can be cached for a long time

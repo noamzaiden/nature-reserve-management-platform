@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,4 +53,18 @@ public interface EventRepository extends JpaRepository<Event, Long> {
             group by e.reserve.id
             """)
     List<ReserveEventCounts> countEventsByReserve(@Param("closedStatus") EventStatus closedStatus);
+
+    // published events closed recently, so travelers see that the problem was handled
+    @Query("""
+            select e from Event e
+            where e.reserve.manager is not null
+              and e.publishedToTravelers = true
+              and e.status = :closedStatus
+              and e.closedAt >= :closedSince
+            order by e.closedAt desc, e.id desc
+            """)
+    List<Event> findRecentlyResolvedForTravelers(@Param("closedStatus") EventStatus closedStatus,
+                                                 @Param("closedSince") Instant closedSince);
+
+    List<Event> findByTrackingTokenIn(Collection<String> trackingTokens);
 }
