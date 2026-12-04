@@ -59,7 +59,12 @@ export default function AdminConsole({ profile, onSignOut }) {
 
   // typing in the search box waits for a pause before asking the server
   const debouncedSearch = useDebouncedValue(catalogFilters.search)
-  const effectiveFilters = useMemo(() => ({ ...catalogFilters, search: debouncedSearch }), [catalogFilters, debouncedSearch])
+  const { managerUserId, region, hasOpenEvents, active } = catalogFilters
+  // built from the individual fields, so a keystroke in the search box does not create a new object
+  const effectiveFilters = useMemo(
+    () => ({ search: debouncedSearch, managerUserId, region, hasOpenEvents, active }),
+    [debouncedSearch, managerUserId, region, hasOpenEvents, active]
+  )
 
   const regionOptions = useMemo(() => [...new Set(allReserves.map((reserve) => reserve.region).filter(Boolean))].sort(), [allReserves])
   const requesterOptions = useMemo(() => {
