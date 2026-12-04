@@ -18,13 +18,13 @@ Related docs:
 
 ```mermaid
 flowchart TB
-    Traveler[Traveler]
-    MainScreen[MainActivity + activity_main.xml]
-    Controllers[Controllers and workflow helpers<br/>MapController<br/>MapToggleUiController<br/>LocationController<br/>ReserveStateResolver<br/>WeatherUiController<br/>HomeScreenController<br/>EventReportUiController<br/>ReportMediaController<br/>ReportSubmissionController]
-    ApiClients[Integration and storage<br/>ApiHttp / ReserveApiClient<br/>TravelerFeedStore - disk cache<br/>ReportApiClient / ReportImageCompressor<br/>WeatherApiClient]
-    Models[Models<br/>TravelerFeed / Reserve / AreaBounds / Event / Poi<br/>ReserveState / TravelerReportData<br/>WeatherCurrent / WeatherHourlyForecast]
+    Traveler[Traveler or signed-in ranger]
+    MainScreen[MainActivity + activity_main.xml<br/>RangerSignInActivity]
+    Controllers[Controllers and workflow helpers<br/>MapController<br/>MapToggleUiController<br/>LocationController<br/>ReserveStateResolver<br/>WeatherUiController<br/>HomeScreenController<br/>EventReportUiController<br/>ReportMediaController<br/>ReportSubmissionController<br/>RangerDutyController / RangerNotifier]
+    ApiClients[Integration and storage<br/>ApiHttp / ReserveApiClient<br/>TravelerFeedStore - disk cache<br/>ReportApiClient / ReportImageCompressor<br/>ReportTracker - receipts on the phone<br/>RangerApiClient / RangerSession<br/>WeatherApiClient]
+    Models[Models<br/>TravelerFeed / Reserve / AreaBounds / Event / Poi<br/>ReserveState / TravelerReportData / TrackedReport<br/>RangerProfile / RangerTask / RangerNotification<br/>WeatherCurrent / WeatherHourlyForecast]
     Resources[Resources and config<br/>strings / dimens / drawables / raw map styles<br/>AndroidManifest / BuildConfig / FileProvider paths]
-    External[Android and external services<br/>Google Maps SDK / Fused Location Provider<br/>FileProvider / Backend public API / OpenWeather]
+    External[Android and external services<br/>Google Maps SDK / Fused Location Provider<br/>FileProvider / Android notifications<br/>Backend public and ranger APIs / OpenWeather]
 
     Traveler --> MainScreen
     MainScreen --> Controllers
@@ -59,6 +59,18 @@ The normal runtime path is:
 7. `WeatherUiController` loads weather for the traveler's location.
 8. `ReportMediaController`, `ReportSubmissionController`, and `ReportApiClient` build a report. Photos are compressed by `ReportImageCompressor`, and the upload is streamed.
 9. While the app is in the foreground it syncs every 30 seconds. After a failure it retries after 5, 10, 20, 40, then 60 seconds. In `onStop` syncing pauses.
+10. After each sync, `ReportTracker` asks `/api/public/reports/status` about the traveler's own reports that are still open, using the receipts kept on the phone.
+
+## Ranger Mode
+
+The same activity serves rangers. Nothing ranger-related is shown until a ranger signs in.
+
+1. The shield button on **Today** opens `RangerSignInActivity`. `RangerApiClient` signs in, rejects accounts that are not rangers, and starts the shift. `RangerSession` keeps the token in private storage and reads its expiry.
+2. `MainActivity` shows the **Duty** tab, and `RangerDutyController` takes over the status pill on **Today** and the whole Duty screen.
+3. The controller polls `GET /api/ranger/me` with an ETag every 15 seconds in the foreground and every minute in the background while on shift. When the profile changed, it also reads the inbox.
+4. New inbox entries become phone notifications through `RangerNotifier`: offers on a high-importance channel, other updates on a default one. A tap opens the Duty tab.
+5. Actions (shift, availability, accept, decline, complete, release) run on the controller's own executor, so a long photo upload never delays them. A `401` or `403` ends the session with a message.
+6. The accepted report is pinned on the map by `MapController` until it is finished.
 
 ## Workflow Diagram
 
@@ -104,7 +116,8 @@ flowchart TB
   - camera recenter behavior
 - One feed request replaces the earlier per-reserve requests for events and POIs.
 - The saved feed means the app still shows alerts and places without signal, which is common inside reserves.
-- Report submission triggers an immediate sync.
+- Report submission triggers an immediate sync and stores the report's receipt.
+- The ranger's sync is separate from the traveler feed, so a signed-in ranger still gets the traveler view unchanged.
 
 ## Why The Draw.io File Matters
 

@@ -21,7 +21,7 @@ flowchart TB
     AdminConsole[admin/AdminConsole<br/>catalog, requests, reserve detail]
     Workspace[manager/ManagerWorkspace<br/>overview, reserves, control center,<br/>rangers, requests, event drawer]
 
-    Hooks[Data hooks<br/>useManagerData - events, requests,<br/>and rangers with 30 s live refresh<br/>useReservePois - per open reserve<br/>usePolling / useDebouncedValue]
+    Hooks[Data hooks<br/>useManagerData - events, requests,<br/>rangers, and inbox with 30 s live refresh<br/>useReservePois - per open reserve<br/>usePolling / useDebouncedValue]
     UI[components/<br/>AppShell, ui primitives, Drawer,<br/>Toasts, Icon, GoogleReserveMap]
     Api[api/<br/>axios client + endpoint functions]
 
@@ -63,13 +63,16 @@ flowchart TB
 
 1. The map shows the reserve boundary, events, and places, with layer and filter controls.
 2. Choosing **+ Event** or **+ Place** and clicking inside the boundary opens a short form at that point.
-3. Clicking an event opens the drawer, which changes status, priority, and visibility, assigns a ranger from the same reserve, edits the text, shows attachments, and lists the change history.
+3. Clicking an event opens the drawer, which changes status, priority, and visibility, sends an available ranger from the same reserve with instructions and follows the answer (waiting, on it, handled, or the decline reason), edits the text, shows attachments, and lists the change history.
 
 ### Manager rangers
 
 1. The Rangers page shows the rangers of the manager's reserves with counts per status, filters, and tap-to-call phone numbers.
-2. Statuses change in place, and each ranger's open events link straight to the event drawer.
-3. After any event change the workspace reloads the rangers, since closing or reassigning an event can make a ranger available again.
+2. Each ranger shows who last set the status and whether their app is in touch, with a warning when a ranger on shift has been silent for 30 minutes. The app access panel creates, resets, pauses, or removes a ranger's sign-in.
+3. Statuses change in place for rangers without the app, and each ranger's open work links straight to the event drawer.
+4. After any event change the workspace reloads the rangers, since closing or reassigning an event can make a ranger available again.
+5. Ranger answers come from the server inbox: they appear in the bell, and the ones that arrive while the dashboard is open also pop up as toasts.
+6. A `RANGER` account that tries the web sign-in is told to use the app instead.
 
 ### Administrator
 
