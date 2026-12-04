@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { adminApi } from '../api/endpoints'
+import AppShell from '../components/AppShell'
 import GoogleReserveMap from '../components/GoogleReserveMap'
+import Icon from '../components/Icon'
 import { useToast } from '../components/Toasts'
+import { Badge, Card, EmptyState, PageHeader, SearchField, SegmentedControl, StatCard } from '../components/ui'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { formatEventType, matchesEventFilters } from '../lib/eventTypes'
-import { formatDate } from '../lib/format'
+import { matchesEventFilters } from '../lib/eventTypes'
+import { formatDate, formatRelativeTime } from '../lib/format'
 import { reserveBounds, reserveCenter } from '../lib/geo'
 import { reservePin } from '../lib/mapMarkers'
+import { EventItem } from '../manager/parts'
 import AdminReserveMap from './AdminReserveMap'
 
 const emptyCatalogFilters = { search: '', managerUserId: '', region: '', hasOpenEvents: '', active: '' }
@@ -22,7 +26,8 @@ const normalizeReserveName = (value) => (value || '')
   .replace(/\s+/g, ' ')
   .trim()
 
-const priorityBadge = (priority) => priority === 'HIGH' ? 'priority-high' : priority === 'MEDIUM' ? 'priority-medium' : 'priority-low'
+const REQUEST_TONES = { OPEN: 'open', APPROVED: 'approved', REJECTED: 'rejected' }
+const REQUEST_LABELS = { OPEN: 'Waiting', APPROVED: 'Approved', REJECTED: 'Rejected' }
 
 function catalogParams(filters) {
   const params = {}
@@ -38,7 +43,6 @@ export default function AdminConsole({ profile, onSignOut }) {
   const toast = useToast()
   const [page, setPage] = useState('catalog')
   const [catalogView, setCatalogView] = useState('table')
-  const [detailView, setDetailView] = useState('map')
   const [catalogFilters, setCatalogFilters] = useState(emptyCatalogFilters)
   const [requestFilters, setRequestFilters] = useState(emptyRequestFilters)
   const [mapFilters, setMapFilters] = useState(defaultMapFilters)
@@ -218,158 +222,139 @@ export default function AdminConsole({ profile, onSignOut }) {
   }
 
   const openRequestCount = requests.filter((request) => request.status === 'OPEN').length
+  const activeCount = allReserves.filter((reserve) => reserve.active).length
+
+  const navItems = [
+    { id: 'catalog', label: 'Reserve catalog', icon: 'reserves', badge: allReserves.length || null },
+    { id: 'requests', label: 'Access requests', icon: 'inbox', badge: openRequestCount || null, badgeTone: 'alert' },
+    { id: 'reserve-details', label: reserveDetail ? reserveDetail.displayName || reserveDetail.name : 'Reserve details', icon: 'map', disabled: !selectedReserveId }
+  ]
+
+  function navigate(target) {
+    if (target === 'catalog') {
+      closeReserve()
+    } else {
+      setPage(target)
+    }
+  }
+
+  const refreshButton = <button type="button" className="btn btn-secondary btn-sm" onClick={refresh}><Icon name="refresh" size={15} />Refresh</button>
 
   return (
-    <main className="shell">
-      <header className="topbar">
-        <div><p className="eyebrow">Administrator Console</p><h1>Reserve Catalog</h1><p className="muted">Signed in as <strong>{profile.name}</strong> ({profile.email})</p></div>
-        <div className="topbar-center-action">
-          <button className="refresh-button" type="button" onClick={refresh}>Refresh</button>
-        </div>
-        <div className="topbar-actions">
-          <div className="summary-pill"><span>{allReserves.length}</span><small>Catalog reserves</small></div>
-          <div className="summary-pill"><span>{allReserves.filter((reserve) => reserve.active).length}</span><small>Active reserves</small></div>
-          <div className="summary-pill"><span>{openRequestCount}</span><small>Open requests</small></div>
-          <button className="secondary-button" type="button" onClick={onSignOut}>Sign out</button>
-        </div>
-      </header>
-      {isLoading ? <p className="status-note">Loading the admin console...</p> : null}
-      <nav className="manager-nav admin-nav">
-        <button type="button" className={page === 'catalog' ? 'manager-nav-button manager-nav-button-active' : 'manager-nav-button'} onClick={closeReserve}>
-          <strong>Catalog</strong>
-          <small>Reserves and request history</small>
-        </button>
-        <button type="button" className={page === 'reserve-details' ? 'manager-nav-button manager-nav-button-active' : 'manager-nav-button'} onClick={() => setPage('reserve-details')} disabled={!selectedReserveId}>
-          <strong>Reserve details</strong>
-          <small>{reserveDetail ? reserveDetail.displayName || reserveDetail.name : 'Open from the catalog'}</small>
-        </button>
-      </nav>
+    <AppShell roleLabel="Administrator" navItems={navItems} activeId={page} onNavigate={navigate} user={profile} onSignOut={onSignOut}>
       {page === 'catalog' ? (
-        <section className="content-grid admin-dashboard-layout">
-          <article className="panel stack">
-            <section>
-              <div className="panel-heading">
-                <div><p className="eyebrow">Inventory</p><h2>Reserve catalog</h2><p className="muted">Click any reserve to open its details.</p></div>
-                <div className="view-toggle">
-                  <button type="button" className={catalogView === 'table' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setCatalogView('table')}>Table view</button>
-                  <button type="button" className={catalogView === 'map' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setCatalogView('map')}>Map view</button>
-                </div>
+        <>
+          <PageHeader eyebrow="Administration" title="Reserve catalog" subtitle="Every reserve in the system, who manages it, and how busy it is." actions={refreshButton} />
+          <div className="stack">
+            <div className="stat-grid">
+              <StatCard icon="reserves" value={allReserves.length} label="Reserves in the catalog" />
+              <StatCard icon="check" value={activeCount} label="Active, with a manager" />
+              <StatCard icon="users" tone="info" value={managers.length} label="Manager accounts" />
+              <StatCard icon="inbox" tone="warning" value={openRequestCount} label="Requests waiting" />
+            </div>
+            <Card
+              title={`${reserves.length} reserve${reserves.length === 1 ? '' : 's'}`}
+              subtitle="Select a reserve to see its map and events."
+              actions={<SegmentedControl label="View" value={catalogView} onChange={setCatalogView} options={[['table', 'Table', 'overview'], ['map', 'Map', 'map']]} />}
+              bodyClassName="card-body-flush"
+            >
+              <div className="filter-bar">
+                <SearchField label="Search" value={catalogFilters.search} onChange={(value) => setCatalogFilters((current) => ({ ...current, search: value }))} placeholder="Reserve, manager, or email" />
+                <label className="field">Manager<select value={catalogFilters.managerUserId} onChange={(event) => setCatalogFilters((current) => ({ ...current, managerUserId: event.target.value }))}><option value="">All managers</option>{managers.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>
+                <label className="field">Region<select value={catalogFilters.region} onChange={(event) => setCatalogFilters((current) => ({ ...current, region: event.target.value }))}><option value="">All regions</option>{regionOptions.map((region) => <option key={region} value={region}>{region}</option>)}</select></label>
+                <label className="field">Status<select value={catalogFilters.active} onChange={(event) => setCatalogFilters((current) => ({ ...current, active: event.target.value }))}><option value="">Active and inactive</option><option value="true">Active</option><option value="false">Inactive</option></select></label>
+                <label className="field">Open events<select value={catalogFilters.hasOpenEvents} onChange={(event) => setCatalogFilters((current) => ({ ...current, hasOpenEvents: event.target.value }))}><option value="">Any</option><option value="true">Has open events</option><option value="false">No open events</option></select></label>
               </div>
-              <form className="event-form admin-reserve-filters" onSubmit={(event) => event.preventDefault()}>
-                <label>Search<input type="search" value={catalogFilters.search} onChange={(event) => setCatalogFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Reserve, manager, or email" /></label>
-                <label>Manager<select value={catalogFilters.managerUserId} onChange={(event) => setCatalogFilters((current) => ({ ...current, managerUserId: event.target.value }))}><option value="">All managers</option>{managers.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>
-                <label>Region<select value={catalogFilters.region} onChange={(event) => setCatalogFilters((current) => ({ ...current, region: event.target.value }))}><option value="">All regions</option>{regionOptions.map((region) => <option key={region} value={region}>{region}</option>)}</select></label>
-                <label>Activity<select value={catalogFilters.active} onChange={(event) => setCatalogFilters((current) => ({ ...current, active: event.target.value }))}><option value="">Active and inactive</option><option value="true">Active only</option><option value="false">Inactive only</option></select></label>
-                <label>Open events<select value={catalogFilters.hasOpenEvents} onChange={(event) => setCatalogFilters((current) => ({ ...current, hasOpenEvents: event.target.value }))}><option value="">All reserves</option><option value="true">Only reserves with open events</option><option value="false">Only reserves with no open events</option></select></label>
-              </form>
-              {catalogView === 'table' ? (
-                <div className="table-shell">
-                  <table className="reserve-table">
-                    <thead><tr><th>Name</th><th>Region</th><th>Status</th><th>Manager</th><th>Open events</th></tr></thead>
-                    <tbody>{reserves.map((reserve) => <tr key={reserve.id} className={reserve.id === selectedReserveId ? 'reserve-row reserve-row-active' : 'reserve-row'} onClick={() => openReserve(reserve.id)}><td>{reserve.displayName || reserve.name}</td><td>{reserve.region}</td><td><span className={reserve.active ? 'status-chip status-active' : 'status-chip status-inactive'}>{reserve.active ? 'Active' : 'Inactive'}</span></td><td>{reserve.managerName || 'Unassigned'}</td><td>{reserve.openEvents}</td></tr>)}</tbody>
+              {isLoading ? <p className="empty-state">Loading the catalog...</p> : reserves.length === 0 ? <EmptyState icon="search" title="No reserves match">Try clearing a filter.</EmptyState> : catalogView === 'table' ? (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead><tr><th>Reserve</th><th>Region</th><th>Status</th><th>Manager</th><th>Open events</th><th>All events</th></tr></thead>
+                    <tbody>
+                      {reserves.map((reserve) => (
+                        <tr key={reserve.id} className={reserve.id === selectedReserveId ? 'is-selected' : ''} onClick={() => openReserve(reserve.id)}>
+                          <td className="cell-title">{reserve.displayName || reserve.name}</td>
+                          <td>{reserve.region}</td>
+                          <td><Badge tone={reserve.active ? 'active' : 'inactive'}>{reserve.active ? 'Active' : 'Inactive'}</Badge></td>
+                          <td>{reserve.managerName || <span className="muted">Unassigned</span>}</td>
+                          <td className="cell-number">{reserve.openEvents ? <Badge tone="open">{reserve.openEvents}</Badge> : <span className="muted">0</span>}</td>
+                          <td className="cell-number">{reserve.totalEvents}</td>
+                        </tr>
+                      ))}
+                    </tbody>
                   </table>
                 </div>
               ) : (
-                <div className="map-wrap map-wrap-full">
-                  <div className="map-legend"><span><i className="legend-dot legend-dot-active" /> Active reserve</span><span><i className="legend-dot legend-dot-inactive" /> Inactive reserve</span></div>
-                  <GoogleReserveMap center={[31.5, 35.0]} zoom={8} markers={reserves.map((reserve) => reservePin(reserve, reserve.id === selectedReserveId, [reserve.active ? `Assigned to ${reserve.managerName}` : 'Inactive and unassigned'], () => openReserve(reserve.id)))} className="reserve-map reserve-map-focus" />
-                </div>
+                <GoogleReserveMap center={[31.5, 35.0]} zoom={8} markers={reserves.map((reserve) => reservePin(reserve, reserve.id === selectedReserveId, [reserve.active ? `Managed by ${reserve.managerName}` : 'Inactive, no manager'], () => openReserve(reserve.id)))} className="map-canvas map-canvas-short" />
               )}
-            </section>
-          </article>
-          <article className="panel stack">
-            <section>
-              <div className="panel-heading"><div><p className="eyebrow">Request history</p><h2>Manager assignment requests</h2><p className="muted">Approve a request by assigning the requester to a reserve, or reject it.</p></div></div>
-              <form className="event-form request-filter-form" onSubmit={(event) => event.preventDefault()}>
-                <label className="event-form-wide">Search<input type="search" value={requestFilters.search} onChange={(event) => setRequestFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Reserve name, requester, email, or message" /></label>
-                <label>Status<select value={requestFilters.status} onChange={(event) => setRequestFilters((current) => ({ ...current, status: event.target.value }))}><option value="">All statuses</option><option value="OPEN">Open</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label>
-                <label>Requester<select value={requestFilters.requestedByUserId} onChange={(event) => setRequestFilters((current) => ({ ...current, requestedByUserId: event.target.value }))}><option value="">All managers</option>{requesterOptions.map((user) => <option key={user.id} value={user.id}>{user.name} ({user.email})</option>)}</select></label>
-              </form>
-              <div className="event-list">{filteredRequests.length === 0 ? <p className="empty-state">No requests match the current filters.</p> : filteredRequests.map((request) => {
-                const selectedId = requestAssignments[request.id] || ''
-                return (
-                  <article key={request.id} className="event-card admin-request-card">
-                    <div className="event-card-header">
-                      <div><strong>{request.reserveName}</strong><span>{request.requestedByName} ({request.requestedByEmail})</span></div>
-                      <span className={`status-chip status-${request.status.toLowerCase()}`}>{request.status}</span>
-                    </div>
-                    <p>{request.message}</p>
-                    <div className="event-meta">
-                      <span>Requested at: {formatDate(request.createdAt)}</span>
-                      {request.resolvedAt ? <span>Resolved at: {formatDate(request.resolvedAt)}</span> : null}
-                    </div>
-                    {request.status === 'OPEN' ? (
-                      <div className="admin-request-actions">
-                        <label>
-                          Assign reserve
-                          <select value={selectedId} onChange={(event) => setRequestAssignments((current) => ({ ...current, [request.id]: event.target.value }))}>
+            </Card>
+          </div>
+        </>
+      ) : null}
+
+      {page === 'requests' ? (
+        <>
+          <PageHeader eyebrow="Administration" title="Access requests" subtitle="Managers ask for reserves here. Approving a request assigns the reserve to them." actions={refreshButton} />
+          <Card title={`${filteredRequests.length} request${filteredRequests.length === 1 ? '' : 's'}`} bodyClassName="card-body-flush">
+            <div className="filter-bar">
+              <SearchField label="Search" value={requestFilters.search} onChange={(value) => setRequestFilters((current) => ({ ...current, search: value }))} placeholder="Reserve, manager, email, or message" />
+              <label className="field">Status<select value={requestFilters.status} onChange={(event) => setRequestFilters((current) => ({ ...current, status: event.target.value }))}><option value="">All statuses</option><option value="OPEN">Waiting</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label>
+              <label className="field">Requested by<select value={requestFilters.requestedByUserId} onChange={(event) => setRequestFilters((current) => ({ ...current, requestedByUserId: event.target.value }))}><option value="">All managers</option>{requesterOptions.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>
+            </div>
+            {filteredRequests.length === 0 ? <EmptyState icon="inbox" title="No requests">Nothing matches the current filters.</EmptyState> : (
+              <div className="list">
+                {filteredRequests.map((request) => {
+                  const selectedId = requestAssignments[request.id] || ''
+                  return (
+                    <div key={request.id} className="list-item">
+                      <div className="list-item-head">
+                        <div><span className="list-item-title">{request.reserveName}</span><div className="subtle">{request.requestedByName} · {request.requestedByEmail}</div></div>
+                        <Badge tone={REQUEST_TONES[request.status]}>{REQUEST_LABELS[request.status]}</Badge>
+                      </div>
+                      <span className="list-item-body">{request.message}</span>
+                      <span className="list-item-meta"><span>Sent {formatRelativeTime(request.createdAt).toLowerCase()}</span>{request.resolvedAt ? <span>Answered {formatDate(request.resolvedAt)}</span> : null}</span>
+                      {request.status === 'OPEN' ? (
+                        <div className="map-toolbar-group">
+                          <select className="select-compact" aria-label="Reserve to assign" value={selectedId} onChange={(event) => setRequestAssignments((current) => ({ ...current, [request.id]: event.target.value }))}>
                             <option value="">Choose a reserve</option>
-                            {allReserves.map((reserve) => <option key={reserve.id} value={reserve.id}>{reserve.displayName || reserve.name} ({reserve.active ? reserve.managerName || 'Active' : 'Inactive'})</option>)}
+                            {allReserves.map((reserve) => <option key={reserve.id} value={reserve.id}>{reserve.displayName || reserve.name}{reserve.active ? ` (managed by ${reserve.managerName})` : ''}</option>)}
                           </select>
-                        </label>
-                        <div className="event-actions">
-                          <button type="button" className="save-button" onClick={() => approveRequest(request)}>Approve and assign</button>
-                          <button type="button" className="secondary-button" onClick={() => openReserve(Number(selectedId))} disabled={!selectedId}>Open reserve</button>
-                          <button type="button" className="danger-button" onClick={() => rejectRequest(request)}>Reject</button>
+                          <button type="button" className="btn btn-primary btn-sm" onClick={() => approveRequest(request)} disabled={!selectedId}><Icon name="check" size={15} />Approve</button>
+                          <button type="button" className="btn btn-danger btn-sm" onClick={() => rejectRequest(request)}>Reject</button>
+                          {selectedId ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => openReserve(Number(selectedId))}>View reserve</button> : null}
                         </div>
-                      </div>
-                    ) : null}
-                  </article>
-                )
-              })}</div>
-            </section>
-          </article>
-        </section>
-      ) : (
-        <section className="content-grid admin-detail-layout">
-          <article className="panel stack">
-            <section>
-              <div className="panel-heading">
-                <div><p className="eyebrow">Reserve details</p><h2>{reserveDetail ? reserveDetail.displayName || reserveDetail.name : 'Loading reserve...'}</h2></div>
-                <div className="view-toggle">
-                  <button type="button" className={detailView === 'map' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setDetailView('map')}>Map view</button>
-                  <button type="button" className={detailView === 'text' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setDetailView('text')}>Text view</button>
-                </div>
-              </div>
-              {reserveDetail ? (
-                <>
-                  <div className="event-meta">
-                    <span>Status: {reserveDetail.active ? 'Active' : 'Inactive'}</span>
-                    <span>Manager: {reserveDetail.managerName || 'Unassigned'}</span>
-                    <span>Region: {reserveDetail.region}</span>
-                    <span>Created at: {formatDate(reserveDetail.createdAt)}</span>
-                  </div>
-                  {detailView === 'map' ? (
-                    <AdminReserveMap reserve={reserveDetail} center={reserveCenter(reserveDetail)} bounds={reserveBounds(reserveDetail)} pois={reservePois} events={filteredDetailEvents} filters={mapFilters} onFiltersChange={setMapFilters} reserveMarker={reservePin(reserveDetail, true, [reserveDetail.region])} />
-                  ) : (
-                    <div className="admin-detail-copy">
-                      <div className="event-meta">
-                        <span>Latitudes: {reserveDetail.area.minLatitude} to {reserveDetail.area.maxLatitude}</span>
-                        <span>Longitudes: {reserveDetail.area.minLongitude} to {reserveDetail.area.maxLongitude}</span>
-                      </div>
-                      <p className="muted">Center point: {reserveDetail.centerLatitude ?? 'N/A'}, {reserveDetail.centerLongitude ?? 'N/A'}</p>
+                      ) : null}
                     </div>
-                  )}
-                </>
-              ) : <p className="status-note">Loading reserve details...</p>}
-            </section>
-          </article>
-          <article className="panel stack">
-            <section>
-              <div className="panel-heading"><div><p className="eyebrow">Reserve events</p><h2>Event log</h2></div></div>
-              {!reserveDetail ? null : !reserveDetail.active ? (
-                <p className="empty-state">This reserve is inactive, so it has no events until it is assigned to a manager.</p>
-              ) : reserveDetail.events.length === 0 ? (
-                <p className="empty-state">This active reserve does not have any events yet.</p>
-              ) : filteredDetailEvents.length === 0 ? (
-                <p className="empty-state">No events match the current filters.</p>
-              ) : (
-                <div className="event-list">{filteredDetailEvents.map((event) => <article key={event.id} className="event-card"><div className="event-card-header"><div><strong>{formatEventType(event.type)}</strong><span>{formatDate(event.createdAt)}</span></div><div className="event-chip-group"><span className={`priority-chip ${priorityBadge(event.priority)}`}>{event.priority}</span><span className={`status-chip status-${event.status.toLowerCase()}`}>{event.status}</span></div></div><p>{event.description || 'No description provided.'}</p></article>)}</div>
-              )}
-            </section>
-          </article>
-        </section>
-      )}
-    </main>
+                  )
+                })}
+              </div>
+            )}
+          </Card>
+        </>
+      ) : null}
+
+      {page === 'reserve-details' ? (
+        <>
+          <PageHeader
+            eyebrow={reserveDetail?.region || 'Reserve'}
+            title={reserveDetail ? reserveDetail.displayName || reserveDetail.name : 'Loading reserve...'}
+            subtitle={reserveDetail ? (reserveDetail.active ? `Managed by ${reserveDetail.managerName} (${reserveDetail.managerEmail})` : 'No manager assigned. Approve a request to activate it.') : null}
+            actions={<button type="button" className="btn btn-secondary btn-sm" onClick={closeReserve}>Back to catalog</button>}
+          />
+          {reserveDetail ? (
+            <div className="control-layout">
+              <AdminReserveMap reserve={reserveDetail} center={reserveCenter(reserveDetail)} bounds={reserveBounds(reserveDetail)} pois={reservePois} events={filteredDetailEvents} filters={mapFilters} onFiltersChange={setMapFilters} reserveMarker={reservePin(reserveDetail, true, [reserveDetail.region])} />
+              <section className="card side-panel">
+                <header className="card-header"><div><h2>Events</h2><p>{filteredDetailEvents.length} shown · {reservePois.length} places</p></div><Badge tone={reserveDetail.active ? 'active' : 'inactive'}>{reserveDetail.active ? 'Active' : 'Inactive'}</Badge></header>
+                <div className="list-scroll">
+                  {!reserveDetail.active ? <EmptyState icon="reserves" title="Inactive reserve">Events appear once a manager is assigned.</EmptyState>
+                    : filteredDetailEvents.length === 0 ? <EmptyState icon="check" title="Nothing here">No events match the current filters.</EmptyState>
+                      : <div className="list">{filteredDetailEvents.map((event) => <EventItem key={event.id} event={event} onSelect={() => {}} />)}</div>}
+                </div>
+              </section>
+            </div>
+          ) : <Card><p className="empty-state">Loading reserve details...</p></Card>}
+        </>
+      ) : null}
+    </AppShell>
   )
 }

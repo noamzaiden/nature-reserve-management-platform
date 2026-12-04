@@ -65,18 +65,18 @@ export default function App() {
 
   if (!profile) {
     return (
-      <main className="shell shell-login">
-        <section className="login-card">
+      <main className="auth-panel" style={{ minHeight: '100vh' }}>
+        <div className="auth-form">
           {profileError ? (
             <>
-              <p className="error-banner">{profileError}</p>
-              <div className="event-actions">
-                <button type="button" onClick={loadProfile}>Try again</button>
-                <button type="button" className="secondary-button" onClick={() => signOut()}>Sign out</button>
+              <p className="form-error" role="alert">{profileError}</p>
+              <div className="form-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => signOut()}>Sign out</button>
+                <button type="button" className="btn btn-primary" onClick={loadProfile}>Try again</button>
               </div>
             </>
-          ) : <p className="status-note">Loading your workspace...</p>}
-        </section>
+          ) : <p className="muted" style={{ textAlign: 'center' }}>Loading your workspace...</p>}
+        </div>
       </main>
     )
   }
