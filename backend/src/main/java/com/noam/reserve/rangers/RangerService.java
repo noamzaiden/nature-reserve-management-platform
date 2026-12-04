@@ -5,6 +5,8 @@ import com.noam.reserve.common.errors.NotFoundException;
 import com.noam.reserve.events.Event;
 import com.noam.reserve.events.EventRepository;
 import com.noam.reserve.events.EventStatus;
+import com.noam.reserve.rangers.dto.RangerAccountDto;
+import com.noam.reserve.rangers.dto.RangerAccountRequestDto;
 import com.noam.reserve.rangers.dto.RangerAssignmentDto;
 import com.noam.reserve.rangers.dto.RangerRequestDto;
 import com.noam.reserve.rangers.dto.RangerResponseDto;
@@ -12,13 +14,17 @@ import com.noam.reserve.reserves.Reserve;
 import com.noam.reserve.reserves.ReserveRepository;
 import com.noam.reserve.security.CurrentUserService;
 import com.noam.reserve.users.User;
+import com.noam.reserve.users.UserRepository;
+import com.noam.reserve.users.UserRole;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 // Managers keep the roster of the rangers in their own reserves
@@ -31,13 +37,18 @@ public class RangerService {
     private final ReserveRepository reserveRepository;
     private final EventRepository eventRepository;
     private final CurrentUserService currentUserService;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public RangerService(RangerRepository rangerRepository, ReserveRepository reserveRepository,
-                         EventRepository eventRepository, CurrentUserService currentUserService) {
+                         EventRepository eventRepository, CurrentUserService currentUserService,
+                         UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.rangerRepository = rangerRepository;
         this.reserveRepository = reserveRepository;
         this.eventRepository = eventRepository;
         this.currentUserService = currentUserService;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +88,9 @@ public class RangerService {
         }
 
         ranger.setFullName(request.getFullName().trim());
+        if (ranger.hasAppAccount()) {
+            ranger.getUser().setName(ranger.getFullName());
+        }
         ranger.setPhone(phone);
         ranger.setNotes(normalizeText(request.getNotes()));
         ranger.changeStatus(request.getStatus());
@@ -97,8 +111,72 @@ public class RangerService {
         if (eventRepository.existsByAssignedRangerIdAndStatusNot(rangerId, EventStatus.CLOSED)) {
             throw new ConflictException(ranger.getFullName() + " still handles open reports. Reassign or close them first.");
         }
+        User account = ranger.getUser();
         eventRepository.clearAssignedRanger(rangerId);
         rangerRepository.deleteById(rangerId);
+        if (account != null) {
+            userRepository.deleteById(account.getId());
+        }
+    }
+
+    // App access
+
+    // creates the ranger's sign-in, or changes its email or password; any change signs the ranger out
+    @Transactional
+    public RangerResponseDto saveAccount(Long rangerId, RangerAccountRequestDto request) {
+        Ranger ranger = getManagedRanger(rangerId);
+        User account = ranger.getUser();
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        userRepository.findByEmailIgnoreCase(email)
+                .filter(existing -> account == null || !existing.getId().equals(account.getId()))
+                .ifPresent(existing -> {
+                    throw new ConflictException("This email is already used by another account");
+                });
+
+        if (account == null) {
+            if (request.getPassword() == null || request.getPassword().isBlank()) {
+                throw new IllegalArgumentException("Set a password for the new account");
+            }
+            User created = new User();
+            created.setName(ranger.getFullName());
+            created.setEmail(email);
+            created.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            created.setRole(UserRole.RANGER);
+            ranger.setUser(userRepository.save(created));
+        } else {
+            boolean isChanged = !email.equals(account.getEmail());
+            account.setEmail(email);
+            if (request.getPassword() != null && !request.getPassword().isBlank()) {
+                account.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+                isChanged = true;
+            }
+            if (isChanged) {
+                account.revokeTokens();
+            }
+        }
+        return toResponses(List.of(ranger)).get(0);
+    }
+
+    // a disabled ranger is signed out right away and cannot sign in until enabled again
+    @Transactional
+    public RangerResponseDto setAccountEnabled(Long rangerId, boolean enabled) {
+        Ranger ranger = getManagedRanger(rangerId);
+        User account = requireAccount(ranger);
+        if (account.isEnabled() != enabled) {
+            account.setEnabled(enabled);
+            account.revokeTokens();
+        }
+        return toResponses(List.of(ranger)).get(0);
+    }
+
+    @Transactional
+    public RangerResponseDto removeAccount(Long rangerId) {
+        Ranger ranger = getManagedRanger(rangerId);
+        User account = requireAccount(ranger);
+        ranger.setUser(null);
+        rangerRepository.saveAndFlush(ranger);
+        userRepository.delete(account);
+        return toResponses(List.of(ranger)).get(0);
     }
 
     // Helper methods
@@ -120,6 +198,13 @@ public class RangerService {
             throw new AccessDeniedException("No access to this ranger");
         }
         return ranger;
+    }
+
+    private User requireAccount(Ranger ranger) {
+        if (!ranger.hasAppAccount()) {
+            throw new IllegalArgumentException(ranger.getFullName() + " has no app account yet");
+        }
+        return ranger.getUser();
     }
 
     // "050-123 4567" and "0501234567" are the same number
@@ -168,7 +253,12 @@ public class RangerService {
                 ranger.getNotes(),
                 ranger.getStatus(),
                 ranger.getStatusUpdatedAt(),
+                toAccountDto(ranger.getUser()),
                 assignments
         );
+    }
+
+    private RangerAccountDto toAccountDto(User account) {
+        return account == null ? null : new RangerAccountDto(account.getEmail(), account.isEnabled());
     }
 }

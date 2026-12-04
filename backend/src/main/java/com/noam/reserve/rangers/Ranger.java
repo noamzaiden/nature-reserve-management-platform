@@ -1,6 +1,7 @@
 package com.noam.reserve.rangers;
 
 import com.noam.reserve.reserves.Reserve;
+import com.noam.reserve.users.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -28,6 +30,11 @@ public class Ranger {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reserve_id", nullable = false)
     private Reserve reserve;
+
+    // the ranger's sign-in for the mobile app, created by their manager
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
 
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
@@ -63,6 +70,9 @@ public class Ranger {
     // Getters and Setters
     public Long getId() { return id; }
     public Reserve getReserve() { return reserve; }
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
+    public boolean hasAppAccount() { return user != null; }
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
     public String getPhone() { return phone; }

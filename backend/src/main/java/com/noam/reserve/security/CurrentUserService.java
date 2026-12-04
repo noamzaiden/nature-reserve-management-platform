@@ -17,10 +17,15 @@ public class CurrentUserService {
         this.userRepository = userRepository;
     }
 
+    // a disabled account or a token issued before a password reset no longer works
     public User getRequiredUser() {
         UserPrincipal principal = getRequiredPrincipal();
-        return userRepository.findById(principal.id())
+        User user = userRepository.findById(principal.id())
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Authenticated user not found"));
+        if (!user.isEnabled() || user.getTokenVersion() != principal.tokenVersion()) {
+            throw new AuthenticationCredentialsNotFoundException("Your session has ended. Sign in again.");
+        }
+        return user;
     }
 
     public User getRequiredAdmin() {

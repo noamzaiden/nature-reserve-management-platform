@@ -283,7 +283,7 @@ public class EventService {
                         log.getId(),
                         log.getAction(),
                         log.getNote(),
-                        log.getPerformedBy() == null ? null : log.getPerformedBy().getName(),
+                        log.getPerformedByName(),
                         log.getCreatedAt()
                 ))
                 .toList();

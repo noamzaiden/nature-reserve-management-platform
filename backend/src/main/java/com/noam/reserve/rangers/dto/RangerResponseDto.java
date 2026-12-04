@@ -14,6 +14,7 @@ public record RangerResponseDto(
         String notes,
         RangerStatus status,
         Instant statusUpdatedAt,
+        RangerAccountDto account,
         List<RangerAssignmentDto> assignments
 ) {
 }

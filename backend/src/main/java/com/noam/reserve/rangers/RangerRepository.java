@@ -9,13 +9,13 @@ import java.util.Optional;
 
 public interface RangerRepository extends JpaRepository<Ranger, Long> {
 
-    @EntityGraph(attributePaths = "reserve")
+    @EntityGraph(attributePaths = {"reserve", "user"})
     List<Ranger> findByReserveManagerIdOrderByFullNameAsc(Long managerId);
 
-    @EntityGraph(attributePaths = "reserve")
+    @EntityGraph(attributePaths = {"reserve", "user"})
     List<Ranger> findByReserveIdInOrderByFullNameAsc(Collection<Long> reserveIds);
 
-    @EntityGraph(attributePaths = "reserve")
+    @EntityGraph(attributePaths = {"reserve", "user"})
     Optional<Ranger> findWithReserveById(Long id);
 
     boolean existsByReserveIdAndPhone(Long reserveId, String phone);

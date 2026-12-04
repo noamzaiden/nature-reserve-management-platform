@@ -49,6 +49,9 @@ public class AuthService {
         if (user == null || !passwordValid) {
             throw new InvalidCredentialsException("Invalid email or password");
         }
+        if (!user.isEnabled()) {
+            throw new InvalidCredentialsException("This account is disabled. Contact your reserve manager.");
+        }
 
         return issueToken(user);
     }
@@ -77,7 +80,7 @@ public class AuthService {
     private LoginResponseDto issueToken(User user) {
         String token = jwtService.generateToken(
                 user.getEmail(),
-                Map.of("role", user.getRole().name(), "userId", user.getId())
+                Map.of("role", user.getRole().name(), "userId", user.getId(), "tv", user.getTokenVersion())
         );
         return new LoginResponseDto(token, user.getRole().name(), user.getId());
     }
