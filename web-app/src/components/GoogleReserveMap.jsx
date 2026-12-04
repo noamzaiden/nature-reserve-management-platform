@@ -66,7 +66,7 @@ function markerIcon(maps, marker) {
     scale: marker.selected ? 1.15 : 0.9,
     fillColor: marker.color,
     fillOpacity: 1,
-    strokeColor: marker.selected ? '#d14b27' : '#ffffff',
+    strokeColor: marker.selected ? '#18221d' : '#ffffff',
     strokeWeight: 2,
     anchor: new maps.Point(12, 32),
     labelOrigin: new maps.Point(12, 12)

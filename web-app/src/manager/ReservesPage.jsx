@@ -1,26 +1,34 @@
 import { useState } from 'react'
 import GoogleReserveMap from '../components/GoogleReserveMap'
+import { Card, EmptyState, PageHeader, SegmentedControl } from '../components/ui'
 import { reserveCenter } from '../lib/geo'
-import { PriorityBreakdown } from './parts'
+import { ReserveCard } from './parts'
 
-export default function ReservesPage({ reserveSummaries, selectedReserveId, onOpenReserve }) {
+export default function ReservesPage({ reserveSummaries, headerActions, onOpenReserve, onOpenRequests }) {
   const [viewMode, setViewMode] = useState('cards')
 
   const markers = reserveSummaries.map((reserve) => {
     const [lat, lng] = reserveCenter(reserve)
-    return { id: reserve.id, kind: 'pin', lat, lng, color: reserve.id === selectedReserveId ? '#d14b27' : '#1d5f5b', selected: reserve.id === selectedReserveId, title: reserve.displayName, lines: [reserve.region, `${reserve.totalActiveEvents} active events`], onClick: () => onOpenReserve(reserve.id) }
+    const color = reserve.priorityCounts.HIGH ? '#d92d20' : reserve.priorityCounts.MEDIUM ? '#f79009' : '#1c7a50'
+    return { id: reserve.id, kind: 'pin', lat, lng, color, title: reserve.displayName, lines: [reserve.region, `${reserve.totalActiveEvents} active events`], onClick: () => onOpenReserve(reserve.id) }
   })
 
   return (
-    <section className="manager-page stack">
-      <article className="panel">
-        <div className="panel-heading"><div><p className="eyebrow">Active reserves</p><h2>Operational reserve list</h2><p className="muted">Choose a reserve to move into its control center.</p></div><div className="view-toggle"><button type="button" className={viewMode === 'cards' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setViewMode('cards')}>Cards</button><button type="button" className={viewMode === 'map' ? 'auth-tab auth-tab-active' : 'auth-tab'} onClick={() => setViewMode('map')}>Map</button></div></div>
-        {reserveSummaries.length === 0 ? <p className="empty-state">No reserves are assigned to this account yet.</p> : viewMode === 'cards' ? (
-          <div className="reserve-dashboard-grid">{reserveSummaries.map((reserve) => <article key={reserve.id} className={reserve.id === selectedReserveId ? 'reserve-dashboard-card reserve-dashboard-card-active' : 'reserve-dashboard-card'}><div className="overview-reserve-header"><div><strong>{reserve.displayName}</strong><span>{reserve.region}</span></div><button type="button" onClick={() => onOpenReserve(reserve.id)}>Open</button></div><div className="event-meta"><span>{reserve.totalActiveEvents} active events</span><span>{reserve.statusCounts.OPEN} open</span>{reserve.statusCounts.IN_PROGRESS ? <span>{reserve.statusCounts.IN_PROGRESS} in progress</span> : null}</div><PriorityBreakdown counts={reserve.priorityCounts} /></article>)}</div>
+    <>
+      <PageHeader eyebrow="Reserves" title="Your reserves" subtitle="Every reserve assigned to you, with its current alert level." actions={headerActions} />
+      <Card
+        title={`${reserveSummaries.length} reserve${reserveSummaries.length === 1 ? '' : 's'}`}
+        actions={<SegmentedControl label="View" value={viewMode} onChange={setViewMode} options={[['cards', 'Cards', 'overview'], ['map', 'Map', 'map']]} />}
+        bodyClassName={viewMode === 'map' ? 'card-body-flush' : 'card-body'}
+      >
+        {reserveSummaries.length === 0 ? (
+          <EmptyState icon="reserves" title="No reserves yet" action={<button type="button" className="btn btn-primary" onClick={onOpenRequests}>Request a reserve</button>} />
+        ) : viewMode === 'cards' ? (
+          <div className="reserve-grid">{reserveSummaries.map((reserve) => <ReserveCard key={reserve.id} reserve={reserve} onOpen={onOpenReserve} />)}</div>
         ) : (
-          <div className="map-wrap map-wrap-tall"><GoogleReserveMap center={reserveCenter(reserveSummaries[0])} zoom={8} markers={markers} className="reserve-map reserve-map-tall" /></div>
+          <GoogleReserveMap center={reserveCenter(reserveSummaries[0])} zoom={8} markers={markers} className="map-canvas map-canvas-short" />
         )}
-      </article>
-    </section>
+      </Card>
+    </>
   )
 }

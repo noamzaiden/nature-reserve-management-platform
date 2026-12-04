@@ -32,9 +32,9 @@ export const formatPriority = (priority) => PRIORITY_LABELS[priority] || priorit
 export const formatStatus = (status) => STATUS_LABELS[status] || status
 
 export const PRIORITY_COLORS = {
-  HIGH: { accent: '#c0392b', fill: '#f7b3a8', markerRadius: 9 },
-  MEDIUM: { accent: '#d68910', fill: '#fde3a7', markerRadius: 8 },
-  LOW: { accent: '#2471a3', fill: '#b9ddff', markerRadius: 7 }
+  HIGH: { accent: '#b42318', fill: '#f97066', markerRadius: 9 },
+  MEDIUM: { accent: '#b54708', fill: '#fdb022', markerRadius: 8 },
+  LOW: { accent: '#175cd3', fill: '#84caff', markerRadius: 7 }
 }
 
 export const priorityStyle = (priority) => PRIORITY_COLORS[priority] || PRIORITY_COLORS.LOW

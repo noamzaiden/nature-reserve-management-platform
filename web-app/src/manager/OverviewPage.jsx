@@ -1,48 +1,63 @@
-import confusedEmoji from '../../emoji-confused.png'
-import { formatRelativeTime } from '../lib/format'
-import { PriorityBreakdown } from './parts'
-import { priorityBadgeClass } from './summaries'
+import { Card, EmptyState, PageHeader, StatCard } from '../components/ui'
+import { EventItem, ReserveCard } from './parts'
+import { eventsNeedingAttention } from './summaries'
 
-export default function OverviewPage({ profile, reserveSummaries, events, requests, notifications, onOpenReserve, onOpenNotification, onOpenRequests }) {
+const ATTENTION_LIMIT = 6
+
+function greeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 18) return 'Good afternoon'
+  return 'Good evening'
+}
+
+export default function OverviewPage({ profile, isLoading, reserveSummaries, events, headerActions, onOpenReserve, onOpenEvent, onOpenRequests }) {
+  const firstName = profile.name.split(' ')[0]
   const activeEvents = events.filter((event) => event.status !== 'CLOSED')
+  const reportsToReview = activeEvents.filter((event) => event.origin === 'TRAVELER_REPORT' && !event.publishedToTravelers)
+  const attention = eventsNeedingAttention(events).slice(0, ATTENTION_LIMIT)
 
-  if (reserveSummaries.length === 0) {
+  if (!isLoading && reserveSummaries.length === 0) {
     return (
-      <section className="manager-page stack">
-        <article className="panel stack">
-          <div className="panel-heading"><div><p className="eyebrow">Reserve focus</p><h2>Your active reserves</h2></div><button type="button" className="info-button" onClick={onOpenRequests}>Open requests page</button></div>
-          <div className="overview-empty-state"><img src={confusedEmoji} alt="" className="overview-empty-state-image" /><div className="overview-empty-state-copy"><strong>No reserve is assigned to you yet.</strong><p className="empty-state">Send a request to the admin to get your first reserve assignment.</p></div><button type="button" className="overview-community-button" onClick={onOpenRequests}>Request a reserve</button></div>
-        </article>
-      </section>
+      <>
+        <PageHeader eyebrow="Manager dashboard" title={`${greeting()}, ${firstName}`} actions={headerActions} />
+        <Card>
+          <EmptyState icon="reserves" title="No reserve is assigned to you yet" action={<button type="button" className="btn btn-primary" onClick={onOpenRequests}>Request a reserve</button>}>
+            Ask the administrator for access to the reserve you manage. Once it is approved, its events and places show up here.
+          </EmptyState>
+        </Card>
+      </>
     )
   }
 
   return (
-    <section className="manager-page stack">
-      <article className="hero-panel">
-        <div><p className="eyebrow">Manager dashboard</p><h2>Welcome back, {profile?.name}</h2><p className="muted">A broad view across every reserve you manage before opening a focused control center.</p></div>
-        <div className="hero-stats">
-          <div className="hero-stat"><span>{reserveSummaries.length}</span><small>Active reserves</small></div>
-          <div className="hero-stat"><span>{activeEvents.filter((event) => event.priority === 'HIGH').length}</span><small>High-priority events</small></div>
-          <div className="hero-stat"><span>{activeEvents.filter((event) => event.origin === 'TRAVELER_REPORT').length}</span><small>Traveler reports</small></div>
+    <>
+      <PageHeader
+        eyebrow="Manager dashboard"
+        title={`${greeting()}, ${firstName}`}
+        subtitle={`Here is what is happening across your ${reserveSummaries.length} reserve${reserveSummaries.length === 1 ? '' : 's'}.`}
+        actions={headerActions}
+      />
+      <div className="stack">
+        <div className="stat-grid">
+          <StatCard icon="alert" value={activeEvents.length} label="Active events" />
+          <StatCard icon="fire" tone="danger" value={activeEvents.filter((event) => event.priority === 'HIGH').length} label="High priority" />
+          <StatCard icon="traveler" tone="info" value={reportsToReview.length} label="Reports to review" />
+          <StatCard icon="eye" tone="warning" value={activeEvents.filter((event) => event.publishedToTravelers).length} label="Public alerts" />
         </div>
-      </article>
-      <div className="metric-grid">
-        <article className="panel metric-card"><p className="eyebrow">Operations</p><strong>{activeEvents.length}</strong><span>Active events across all reserves</span></article>
-        <article className="panel metric-card"><p className="eyebrow">Mobile app</p><strong>{activeEvents.filter((event) => event.publishedToTravelers).length}</strong><span>Events visible to travelers</span></article>
-        <article className="panel metric-card"><p className="eyebrow">Requests</p><strong>{requests.filter((request) => request.status === 'OPEN').length}</strong><span>Open reserve requests</span></article>
-        <article className="panel metric-card"><p className="eyebrow">Alerts</p><strong>{notifications.length}</strong><span>Recent updates needing attention</span></article>
+        <div className="grid-main-side">
+          <Card title="Your reserves" subtitle="Open a reserve to work on its map and events.">
+            <div className="reserve-grid">
+              {reserveSummaries.map((reserve) => <ReserveCard key={reserve.id} reserve={reserve} onOpen={onOpenReserve} />)}
+            </div>
+          </Card>
+          <Card title="Needs attention" subtitle="Open events, most urgent first." bodyClassName="card-body-flush">
+            {attention.length === 0
+              ? <EmptyState icon="check" title="All clear">There are no open events in your reserves.</EmptyState>
+              : <div className="list">{attention.map((event) => <EventItem key={event.id} event={event} showReserve onSelect={onOpenEvent} />)}</div>}
+          </Card>
+        </div>
       </div>
-      <div className="content-grid content-grid-wide">
-        <article className="panel stack">
-          <div className="panel-heading"><div><p className="eyebrow">Reserve focus</p><h2>Your active reserves</h2></div><button type="button" className="info-button" onClick={onOpenRequests}>Open requests page</button></div>
-          <div className="overview-reserve-list">{reserveSummaries.map((reserve) => <article key={reserve.id} className="overview-reserve-card"><div className="overview-reserve-header"><div><strong>{reserve.displayName}</strong><span>{reserve.region}</span></div><button type="button" className="info-button" onClick={() => onOpenReserve(reserve.id)}>Open control center</button></div><div className="event-meta"><span>{reserve.totalActiveEvents} active events</span><span>{reserve.travelerReports} traveler reports</span></div><PriorityBreakdown counts={reserve.priorityCounts} /></article>)}</div>
-        </article>
-        <article className="panel stack">
-          <div className="panel-heading"><div><p className="eyebrow">Alert stream</p><h2>Latest updates</h2></div></div>
-          <div className="timeline-list">{notifications.length === 0 ? <p className="empty-state">No notifications yet.</p> : notifications.slice(0, 5).map((item) => <button key={item.id} type="button" className="timeline-entry" onClick={() => onOpenNotification(item)}><div className="timeline-entry-header"><strong>{item.title}</strong><span>{formatRelativeTime(item.createdAt)}</span></div><p>{item.body}</p><div className="timeline-entry-meta"><span>{item.reserveName || item.type}</span>{item.priority ? <span className={`priority-chip ${priorityBadgeClass(item.priority)}`}>{item.priority}</span> : null}</div></button>)}</div>
-        </article>
-      </div>
-    </section>
+    </>
   )
 }

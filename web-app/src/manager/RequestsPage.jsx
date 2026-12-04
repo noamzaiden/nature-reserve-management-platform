@@ -1,31 +1,23 @@
 import { useMemo, useState } from 'react'
+import { Badge, Card, EmptyState, PageHeader, SearchField, SegmentedControl } from '../components/ui'
 import { formatDate } from '../lib/format'
 
 const emptyRequestForm = { reserveName: '', message: '' }
+const STATUS_TONES = { OPEN: 'open', APPROVED: 'approved', REJECTED: 'rejected' }
+const STATUS_LABELS = { OPEN: 'Waiting for review', APPROVED: 'Approved', REJECTED: 'Rejected' }
 
-function RequestCard({ request, dateValue }) {
-  return (
-    <article className="event-card">
-      <div className="event-card-header"><div><strong>{request.reserveName}</strong><span>{formatDate(dateValue)}</span></div><span className={`status-chip status-${request.status.toLowerCase()}`}>{request.status}</span></div>
-      <p>{request.message}</p>
-    </article>
-  )
-}
-
-export default function RequestsPage({ requests, suggestions, onCreateRequest }) {
+export default function RequestsPage({ requests, suggestions, headerActions, onCreateRequest }) {
   const [form, setForm] = useState(emptyRequestForm)
-  const [filters, setFilters] = useState({ status: 'ALL', search: '' })
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [search, setSearch] = useState('')
   const [isSubmitting, setSubmitting] = useState(false)
 
   const filtered = useMemo(() => requests.filter((request) => {
-    const matchesStatus = filters.status === 'ALL' || request.status === filters.status
-    const query = filters.search.trim().toLowerCase()
-    const matchesSearch = !query || request.reserveName.toLowerCase().includes(query) || request.message.toLowerCase().includes(query) || request.status.toLowerCase().includes(query)
+    const query = search.trim().toLowerCase()
+    const matchesStatus = statusFilter === 'ALL' || request.status === statusFilter
+    const matchesSearch = !query || request.reserveName.toLowerCase().includes(query) || request.message.toLowerCase().includes(query)
     return matchesStatus && matchesSearch
-  }), [requests, filters])
-
-  const openRequests = filtered.filter((request) => request.status === 'OPEN')
-  const resolvedRequests = filtered.filter((request) => request.status !== 'OPEN')
+  }), [requests, statusFilter, search])
 
   async function submit(event) {
     event.preventDefault()
@@ -38,32 +30,38 @@ export default function RequestsPage({ requests, suggestions, onCreateRequest })
   }
 
   return (
-    <section className="manager-page stack">
-      <div className="content-grid content-grid-wide">
-        <article className="panel stack">
-          <div className="panel-heading"><div><p className="eyebrow">New request</p><h2>Ask the admin for reserve access</h2></div></div>
-          <form className="event-form" onSubmit={submit}>
-            <label className="event-form-wide">Requested reserve name<input type="text" list="inactive-reserve-suggestions" value={form.reserveName} onChange={(event) => setForm((current) => ({ ...current, reserveName: event.target.value }))} placeholder="Start typing a reserve name" required /></label>
-            <datalist id="inactive-reserve-suggestions">
+    <>
+      <PageHeader eyebrow="Requests" title="Reserve access" subtitle="Ask the administrator to assign a reserve to you and follow the answer here." actions={headerActions} />
+      <div className="grid-main-side">
+        <Card
+          title="Your requests"
+          actions={<SegmentedControl label="Status" value={statusFilter} onChange={setStatusFilter} options={[['ALL', 'All'], ['OPEN', 'Open'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected']]} />}
+          bodyClassName="card-body-flush"
+        >
+          <div className="filter-bar"><SearchField label="Search" value={search} onChange={setSearch} placeholder="Reserve name or message" /></div>
+          {filtered.length === 0 ? <EmptyState icon="inbox" title={requests.length === 0 ? 'No requests yet' : 'No matching requests'}>{requests.length === 0 ? 'Use the form to request your first reserve.' : 'Try another filter.'}</EmptyState> : (
+            <div className="list">
+              {filtered.map((request) => (
+                <div key={request.id} className="list-item">
+                  <div className="list-item-head"><span className="list-item-title">{request.reserveName}</span><Badge tone={STATUS_TONES[request.status]}>{STATUS_LABELS[request.status]}</Badge></div>
+                  <span className="list-item-body">{request.message}</span>
+                  <span className="list-item-meta"><span>Sent {formatDate(request.createdAt)}</span>{request.resolvedAt ? <span>Answered {formatDate(request.resolvedAt)}</span> : null}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+        <Card title="Request a reserve" subtitle="Suggestions list reserves that have no manager yet.">
+          <form className="stack" onSubmit={submit}>
+            <label className="field">Reserve name<input type="text" list="unassigned-reserves" value={form.reserveName} maxLength={255} onChange={(event) => setForm((current) => ({ ...current, reserveName: event.target.value }))} placeholder="Start typing a reserve name" required /></label>
+            <datalist id="unassigned-reserves">
               {suggestions.map((reserve) => <option key={reserve.id} value={reserve.displayName || reserve.name}>{reserve.region || ''}</option>)}
             </datalist>
-            <p className="muted request-suggestion-helper event-form-wide">Suggestions show reserves that have no manager yet.</p>
-            <label className="event-form-wide">Message to admin<textarea value={form.message} onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))} placeholder="Explain why this reserve should be assigned to you." required /></label>
-            <button type="submit" className="create-button" disabled={isSubmitting}>{isSubmitting ? 'Sending...' : 'Send reserve request'}</button>
+            <label className="field">Message to the administrator<textarea value={form.message} maxLength={2000} onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))} placeholder="Your role at the reserve and why you need access." required /></label>
+            <div className="form-actions"><button type="submit" className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Sending...' : 'Send request'}</button></div>
           </form>
-        </article>
-        <article className="panel stack">
-          <div className="panel-heading"><div><p className="eyebrow">Filters</p><h2>Request history</h2></div></div>
-          <form className="event-form request-filter-form" onSubmit={(event) => event.preventDefault()}>
-            <label className="event-form-wide">Search<input type="search" value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Reserve name, message, or status" /></label>
-            <label>Status<select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}><option value="ALL">All statuses</option><option value="OPEN">Open</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label>
-          </form>
-        </article>
+        </Card>
       </div>
-      <div className="content-grid content-grid-wide">
-        <article className="panel stack"><div className="panel-heading"><div><p className="eyebrow">Open requests</p><h2>Awaiting admin action</h2></div></div><div className="event-list">{openRequests.length === 0 ? <p className="empty-state">No open requests match the current filters.</p> : openRequests.map((request) => <RequestCard key={request.id} request={request} dateValue={request.createdAt} />)}</div></article>
-        <article className="panel stack"><div className="panel-heading"><div><p className="eyebrow">History</p><h2>Resolved requests</h2></div></div><div className="event-list">{resolvedRequests.length === 0 ? <p className="empty-state">No resolved requests match the current filters.</p> : resolvedRequests.map((request) => <RequestCard key={request.id} request={request} dateValue={request.resolvedAt || request.createdAt} />)}</div></article>
-      </div>
-    </section>
+    </>
   )
 }

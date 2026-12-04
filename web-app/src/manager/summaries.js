@@ -1,7 +1,5 @@
 import { formatEventType } from '../lib/eventTypes'
 
-export const priorityBadgeClass = (priority) => priority === 'HIGH' ? 'priority-high' : priority === 'MEDIUM' ? 'priority-medium' : 'priority-low'
-
 const byLatestUpdate = (left, right) => new Date(right.updatedAt || right.createdAt) - new Date(left.updatedAt || left.createdAt)
 
 // per-reserve counts used by the overview, the reserve list, and the control center
@@ -34,7 +32,7 @@ export function buildNotifications(events, requests) {
     type: 'Request',
     title: request.status === 'OPEN' ? 'Reserve request awaiting review' : `Reserve request ${request.status.toLowerCase()}`,
     body: `${request.reserveName}: ${request.message}`,
-    reserveId: null,
+    eventId: null,
     reserveName: request.reserveName,
     priority: request.status === 'REJECTED' ? 'HIGH' : request.status === 'APPROVED' ? 'LOW' : 'MEDIUM',
     createdAt: request.resolvedAt || request.createdAt
@@ -46,10 +44,25 @@ export function buildNotifications(events, requests) {
       type: 'Event',
       title: event.origin === 'TRAVELER_REPORT' ? 'Traveler report needs review' : `${event.priority} priority event`,
       body: `${event.reserveName}: ${event.description || formatEventType(event.type)}`,
-      reserveId: event.reserveId,
+      eventId: event.id,
       reserveName: event.reserveName,
       priority: event.priority,
       createdAt: event.updatedAt || event.createdAt
     }))
   return [...requestItems, ...eventItems].sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
+}
+
+const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 }
+
+// open events first by priority, then newest
+export function eventsNeedingAttention(events) {
+  return events
+    .filter((event) => event.status !== 'CLOSED')
+    .sort((left, right) => (PRIORITY_RANK[left.priority] - PRIORITY_RANK[right.priority]) || byLatestUpdate(left, right))
+}
+
+export function highestActivePriority(reserve) {
+  if (reserve.priorityCounts.HIGH) return 'high'
+  if (reserve.priorityCounts.MEDIUM) return 'medium'
+  return ''
 }
