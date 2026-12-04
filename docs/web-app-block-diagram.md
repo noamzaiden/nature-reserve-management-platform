@@ -19,9 +19,9 @@ flowchart TB
     App[App.jsx<br/>session, token expiry, role switch]
     Login[auth/LoginPage]
     AdminConsole[admin/AdminConsole<br/>catalog, requests, reserve detail]
-    Workspace[manager/ManagerWorkspace<br/>overview, reserves, control center,<br/>requests, event drawer]
+    Workspace[manager/ManagerWorkspace<br/>overview, reserves, control center,<br/>rangers, requests, event drawer]
 
-    Hooks[Data hooks<br/>useManagerData - 30 s live refresh<br/>useReservePois - per open reserve<br/>usePolling / useDebouncedValue]
+    Hooks[Data hooks<br/>useManagerData - events, requests,<br/>and rangers with 30 s live refresh<br/>useReservePois - per open reserve<br/>usePolling / useDebouncedValue]
     UI[components/<br/>AppShell, ui primitives, Drawer,<br/>Toasts, Icon, GoogleReserveMap]
     Api[api/<br/>axios client + endpoint functions]
 
@@ -63,7 +63,13 @@ flowchart TB
 
 1. The map shows the reserve boundary, events, and places, with layer and filter controls.
 2. Choosing **+ Event** or **+ Place** and clicking inside the boundary opens a short form at that point.
-3. Clicking an event opens the drawer, which changes status, priority, and visibility, edits the text, shows attachments, and lists the change history.
+3. Clicking an event opens the drawer, which changes status, priority, and visibility, assigns a ranger from the same reserve, edits the text, shows attachments, and lists the change history.
+
+### Manager rangers
+
+1. The Rangers page shows the rangers of the manager's reserves with counts per status, filters, and tap-to-call phone numbers.
+2. Statuses change in place, and each ranger's open events link straight to the event drawer.
+3. After any event change the workspace reloads the rangers, since closing or reassigning an event can make a ranger available again.
 
 ### Administrator
 

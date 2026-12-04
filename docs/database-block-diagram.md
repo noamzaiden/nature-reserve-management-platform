@@ -1,14 +1,11 @@
 # Database Block Diagram
 
-This document summarizes the backend persistence model at a table and relationship level.
+This document summarizes the persistence model at the table and relationship level.
 
-Draw.io source:
-
-- [database_block_diagram.drawio](./database_block_diagram.drawio)
+Draw.io source: [database_block_diagram.drawio](./database_block_diagram.drawio)
 
 Related docs:
 
-- [Backend README](../backend/README.md)
 - [Backend Block Diagram](./backend-block-diagram.md)
 - [System Architecture Planning Document](./system-architecture-planning.md)
 
@@ -17,24 +14,26 @@ Related docs:
 ```mermaid
 flowchart TB
     Users[users<br/>admins and managers]
-    Reserves[reserves<br/>catalog metadata + area + manager assignment]
-    Events[events<br/>manager incidents + traveler reports]
+    Reserves[reserves<br/>catalog metadata, area, manager]
+    Rangers[rangers<br/>field team of a reserve, status]
+    Events[events<br/>staff events and traveler reports]
     EventLogs[event_logs<br/>audit trail]
     EventMedia[event_media<br/>attachment metadata]
-    Requests[reserve_creation_requests<br/>manager assignment requests]
+    Requests[reserve_creation_requests<br/>manager access requests]
     PoiTypes[reserve_poi_types<br/>per-reserve POI categories]
     Pois[reserve_pois<br/>traveler-facing map points]
-    MediaFiles[(uploads/traveler-media<br/>local disk files)]
+    MediaFiles[(media volume<br/>traveler-media files)]
 
     Users -->|manager_user_id| Reserves
     Users -->|requested_by_user_id| Requests
-    Users -->|assigned_user_id optional| Events
     Users -->|performed_by_user_id optional| EventLogs
 
+    Reserves -->|reserve_id| Rangers
     Reserves -->|reserve_id| Events
     Reserves -->|reserve_id| PoiTypes
     Reserves -->|reserve_id| Pois
 
+    Rangers -->|assigned_ranger_id optional| Events
     PoiTypes -->|type_id| Pois
     Events -->|event_id| EventLogs
     Events -->|event_id| EventMedia
@@ -43,37 +42,36 @@ flowchart TB
 
 ## How To Read The Diagram
 
-- `users` holds both administrators and reserve managers.
-- `reserves` is the main catalog table and includes area bounds, display metadata, polygon GeoJSON, and the current manager assignment.
-- `events` is the operational core. Manager-created incidents and traveler reports end up in the same table.
-- `event_logs` keeps the audit trail for creation, status, priority, and publish changes.
-- `event_media` stores attachment metadata, while the actual files live outside PostgreSQL in `uploads/traveler-media`.
-- `reserve_creation_requests` supports the manager-to-admin assignment workflow.
-- `reserve_poi_types` and `reserve_pois` support traveler-facing map points for each active reserve.
+- `users` holds administrators and reserve managers, the people who sign in.
+- `reserves` is the catalog table with area bounds, display metadata, and the current manager.
+- `rangers` is the field team of each reserve. A ranger belongs to the reserve rather than to a manager, so the roster stays when the manager changes. Phone numbers are unique within a reserve, and `status` is one of `AVAILABLE`, `BUSY`, `ON_ASSIGNMENT`, or `OFF_DUTY`, with `status_updated_at`.
+- `events` is the operational core. Staff-created events and traveler reports share the table, and each event can point to the ranger handling it.
+- `event_logs` keeps the audit trail for creation, status, priority, visibility, detail, and ranger assignment changes.
+- `event_media` stores attachment metadata, while the files live on a volume outside PostgreSQL.
+- `reserve_creation_requests` supports the manager-to-admin access workflow.
+- `reserve_poi_types` and `reserve_pois` hold the traveler-facing places of each reserve.
 
 ## Main Relationship Groups
 
-### Identity And Assignment
+### Identity and access
 
 - One user can manage many reserves.
-- One user can submit many reserve creation requests.
-- An event can optionally be assigned to a user.
-- An event log can optionally record which user performed the action.
+- One user can submit many access requests.
+- An event log entry can record which user made the change.
 
-### Reserve Operations
+### Reserve operations
 
-- One reserve can have many events.
-- One reserve can define many POI types.
-- One reserve can contain many POIs.
+- One reserve has many rangers, events, POI types, and POIs.
+- An event can be assigned to one ranger of the same reserve. Deleting a ranger clears the link (`ON DELETE SET NULL`), and the history keeps their name.
 
-### Event Audit And Media
+### Event audit and media
 
-- One event can have many log entries.
-- One event can have many media rows.
-- Each media row points to a file served by the backend from local disk storage.
+- One event can have many log entries and many media rows.
+- Each media row points to a file served by the backend.
 
 ## Notes
 
 - The schema evolves through Flyway migrations in `backend/src/main/resources/db/migration`.
-- Bounding boxes live directly in `reserves` through the embedded `Area` fields rather than a separate geometry table.
-- Polygon GeoJSON is stored on `reserves`, which keeps reserve geometry close to the catalog record.
+- Timestamps are stored as `TIMESTAMPTZ` in UTC.
+- Bounding boxes live directly in `reserves` through the embedded `Area` fields.
+- Partial indexes cover the hot paths: published open events for the traveler feed, and events that have an assigned ranger.
