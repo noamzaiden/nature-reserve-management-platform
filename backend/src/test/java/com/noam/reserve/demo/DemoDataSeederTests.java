@@ -72,7 +72,7 @@ class DemoDataSeederTests {
                 .orElseThrow();
 
         assertEquals(4, rangerRepository.findByReserveIdInOrderByFullNameAsc(List.of(carmel.getId())).size());
-        assertEquals("Yossi Mizrahi", fire.getAssignedRanger().getFullName());
+        assertEquals("Yossi Mizrahi", fire.getCurrentAssignment().getRanger().getFullName());
     }
 
     @Test

@@ -66,7 +66,7 @@ class TravelerFeedTests extends AbstractHttpTest {
 
         assertEquals(200, response.statusCode());
         assertFalse(response.body().contains("reporterName"));
-        assertFalse(response.body().contains("assignedRanger"));
+        assertFalse(response.body().contains("assignment"));
     }
 
     @Test
@@ -110,7 +110,7 @@ class TravelerFeedTests extends AbstractHttpTest {
 
     private Event saveEvent(Reserve reserve, EventStatus status, boolean published) {
         Event event = new Event(reserve, EventPriority.HIGH, status, EventType.FIRE, "Smoke near the trail",
-                reserve.getCenterLatitude(), reserve.getCenterLongitude(), null);
+                reserve.getCenterLatitude(), reserve.getCenterLongitude());
         event.setPublishedToTravelers(published);
         return eventRepository.save(event);
     }

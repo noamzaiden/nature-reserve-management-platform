@@ -1,10 +1,12 @@
 package com.noam.reserve.rangers;
 
+import com.noam.reserve.assignments.AssignmentService;
+import com.noam.reserve.assignments.AssignmentStatus;
+import com.noam.reserve.assignments.EventAssignment;
+import com.noam.reserve.assignments.EventAssignmentRepository;
 import com.noam.reserve.common.errors.ConflictException;
 import com.noam.reserve.common.errors.NotFoundException;
 import com.noam.reserve.events.Event;
-import com.noam.reserve.events.EventRepository;
-import com.noam.reserve.events.EventStatus;
 import com.noam.reserve.rangers.dto.RangerAccountDto;
 import com.noam.reserve.rangers.dto.RangerAccountRequestDto;
 import com.noam.reserve.rangers.dto.RangerAssignmentDto;
@@ -35,17 +37,20 @@ public class RangerService {
 
     private final RangerRepository rangerRepository;
     private final ReserveRepository reserveRepository;
-    private final EventRepository eventRepository;
+    private final EventAssignmentRepository assignmentRepository;
+    private final AssignmentService assignmentService;
     private final CurrentUserService currentUserService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
     public RangerService(RangerRepository rangerRepository, ReserveRepository reserveRepository,
-                         EventRepository eventRepository, CurrentUserService currentUserService,
+                         EventAssignmentRepository assignmentRepository, AssignmentService assignmentService,
+                         CurrentUserService currentUserService,
                          UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.rangerRepository = rangerRepository;
         this.reserveRepository = reserveRepository;
-        this.eventRepository = eventRepository;
+        this.assignmentRepository = assignmentRepository;
+        this.assignmentService = assignmentService;
         this.currentUserService = currentUserService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -72,6 +77,7 @@ public class RangerService {
         }
 
         RangerStatus status = request.getStatus() == null ? RangerStatus.AVAILABLE : request.getStatus();
+        rejectManualAssignmentStatus(status);
         Ranger ranger = new Ranger(reserve, request.getFullName().trim(), phone, normalizeText(request.getNotes()), status);
         return toResponse(rangerRepository.save(ranger), List.of());
     }
@@ -93,14 +99,16 @@ public class RangerService {
         }
         ranger.setPhone(phone);
         ranger.setNotes(normalizeText(request.getNotes()));
-        ranger.changeStatus(request.getStatus());
+        if (request.getStatus() != null) {
+            applyManagerStatus(ranger, request.getStatus());
+        }
         return toResponses(List.of(ranger)).get(0);
     }
 
     @Transactional
     public RangerResponseDto updateStatus(Long rangerId, RangerStatus status) {
         Ranger ranger = getManagedRanger(rangerId);
-        ranger.changeStatus(status);
+        applyManagerStatus(ranger, status);
         return toResponses(List.of(ranger)).get(0);
     }
 
@@ -108,11 +116,11 @@ public class RangerService {
     @Transactional
     public void delete(Long rangerId) {
         Ranger ranger = getManagedRanger(rangerId);
-        if (eventRepository.existsByAssignedRangerIdAndStatusNot(rangerId, EventStatus.CLOSED)) {
-            throw new ConflictException(ranger.getFullName() + " still handles open reports. Reassign or close them first.");
+        if (assignmentRepository.existsByRangerIdAndStatusIn(rangerId, AssignmentStatus.OPEN)) {
+            throw new ConflictException(ranger.getFullName() + " still has an open assignment. Reassign or close it first.");
         }
         User account = ranger.getUser();
-        eventRepository.clearAssignedRanger(rangerId);
+        assignmentRepository.detachEventsFromRanger(rangerId);
         rangerRepository.deleteById(rangerId);
         if (account != null) {
             userRepository.deleteById(account.getId());
@@ -200,6 +208,28 @@ public class RangerService {
         return ranger;
     }
 
+    // managers set availability and shifts; "on a report" only comes from taking an assignment
+    private void applyManagerStatus(Ranger ranger, RangerStatus status) {
+        rejectManualAssignmentStatus(status);
+        if (status == ranger.getStatus()) {
+            return;
+        }
+        if (assignmentService.isHandlingAnEvent(ranger)) {
+            throw new ConflictException(ranger.getFullName() + " is handling a report. Reassign or close it first.");
+        }
+        if (status != RangerStatus.AVAILABLE) {
+            assignmentService.withdrawPendingOffer(ranger, currentUserService.getRequiredUser(),
+                    "Marked " + status.label() + " by the manager");
+        }
+        ranger.changeStatus(status);
+    }
+
+    private void rejectManualAssignmentStatus(RangerStatus status) {
+        if (status == RangerStatus.ON_ASSIGNMENT) {
+            throw new IllegalArgumentException("\"On a report\" is set automatically when a ranger takes an assignment");
+        }
+    }
+
     private User requireAccount(Ranger ranger) {
         if (!ranger.hasAppAccount()) {
             throw new IllegalArgumentException(ranger.getFullName() + " has no app account yet");
@@ -230,11 +260,12 @@ public class RangerService {
 
         List<Long> rangerIds = rangers.stream().map(Ranger::getId).toList();
         Map<Long, List<RangerAssignmentDto>> assignmentsByRanger = new HashMap<>();
-        for (Event event : eventRepository.findByAssignedRangerIdInAndStatusNotOrderByCreatedAtDesc(rangerIds, EventStatus.CLOSED)) {
+        for (EventAssignment assignment : assignmentRepository.findByRangerIdInAndStatusInOrderByOfferedAtDesc(rangerIds, AssignmentStatus.OPEN)) {
+            Event event = assignment.getEvent();
             assignmentsByRanger
-                    .computeIfAbsent(event.getAssignedRanger().getId(), id -> new ArrayList<>())
-                    .add(new RangerAssignmentDto(event.getId(), event.getType(), event.getPriority(), event.getStatus(),
-                            event.getDescription(), event.getCreatedAt()));
+                    .computeIfAbsent(assignment.getRanger().getId(), id -> new ArrayList<>())
+                    .add(new RangerAssignmentDto(assignment.getId(), assignment.getStatus(), event.getId(), event.getType(),
+                            event.getPriority(), event.getStatus(), event.getDescription(), assignment.getOfferedAt()));
         }
 
         return rangers.stream()

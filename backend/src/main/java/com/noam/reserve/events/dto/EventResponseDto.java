@@ -1,5 +1,6 @@
 package com.noam.reserve.events.dto;
 
+import com.noam.reserve.assignments.dto.EventAssignmentDto;
 import com.noam.reserve.events.EventPriority;
 import com.noam.reserve.events.EventStatus;
 import com.noam.reserve.events.EventType;
@@ -26,8 +27,7 @@ public class EventResponseDto {
     private boolean publishedToTravelers;
     private Double latitude;
     private Double longitude;
-    private Long assignedRangerId;
-    private String assignedRangerName;
+    private EventAssignmentDto assignment;
     private Instant createdAt;
     private Instant updatedAt;
     private Instant closedAt;
@@ -38,7 +38,7 @@ public class EventResponseDto {
 
     public EventResponseDto(Long id, Long reserveId, String reserveName, EventPriority priority, EventStatus status, EventType type,
                             EventOrigin origin, String description, String reporterName, boolean publishedToTravelers,
-                            Double latitude, Double longitude, Long assignedRangerId, String assignedRangerName,
+                            Double latitude, Double longitude, EventAssignmentDto assignment,
                             Instant createdAt, Instant updatedAt, Instant closedAt,
                             List<EventMediaDto> media) {
         this.id = id;
@@ -53,8 +53,7 @@ public class EventResponseDto {
         this.publishedToTravelers = publishedToTravelers;
         this.latitude = latitude;
         this.longitude = longitude;
-        this.assignedRangerId = assignedRangerId;
-        this.assignedRangerName = assignedRangerName;
+        this.assignment = assignment;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.closedAt = closedAt;
@@ -78,8 +77,7 @@ public class EventResponseDto {
                 && publishedToTravelers == that.publishedToTravelers
                 && Objects.equals(latitude, that.latitude)
                 && Objects.equals(longitude, that.longitude)
-                && Objects.equals(assignedRangerId, that.assignedRangerId)
-                && Objects.equals(assignedRangerName, that.assignedRangerName)
+                && Objects.equals(assignment, that.assignment)
                 && Objects.equals(createdAt, that.createdAt)
                 && Objects.equals(updatedAt, that.updatedAt)
                 && Objects.equals(closedAt, that.closedAt)
@@ -89,7 +87,7 @@ public class EventResponseDto {
     @Override
     public int hashCode() {
         return Objects.hash(id, reserveId, reserveName, priority, status, type, origin, description, reporterName,
-                publishedToTravelers, latitude, longitude, assignedRangerId, assignedRangerName, createdAt, updatedAt, closedAt, media);
+                publishedToTravelers, latitude, longitude, assignment, createdAt, updatedAt, closedAt, media);
     }
 
     @Override
@@ -107,8 +105,7 @@ public class EventResponseDto {
                 ", publishedToTravelers=" + publishedToTravelers +
                 ", latitude=" + latitude +
                 ", longitude=" + longitude +
-                ", assignedRangerId=" + assignedRangerId +
-                ", assignedRangerName='" + assignedRangerName + '\'' +
+                ", assignment=" + assignment +
                 ", createdAt=" + createdAt +
                 ", updatedAt=" + updatedAt +
                 ", closedAt=" + closedAt +

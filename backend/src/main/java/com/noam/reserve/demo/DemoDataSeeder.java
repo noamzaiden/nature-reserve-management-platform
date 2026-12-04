@@ -218,8 +218,14 @@ public class DemoDataSeeder implements ApplicationRunner {
                 .filter(event -> event.getType() == type && event.getStatus() != EventStatus.CLOSED)
                 .findFirst()
                 .ifPresent(event -> {
-                    jdbcTemplate.update("UPDATE events SET assigned_ranger_id = ? WHERE id = ?", ranger.getId(), event.getId());
-                    addLog(event, "RANGER_ASSIGNED", ranger.getFullName(), reserve.getManager(), minutesAgo(ageMinutes));
+                    Timestamp offeredAt = Timestamp.from(minutesAgo(ageMinutes));
+                    Long assignmentId = jdbcTemplate.queryForObject(
+                            "INSERT INTO event_assignments (event_id, ranger_id, status, assigned_by_user_id, offered_at, responded_at) "
+                                    + "VALUES (?, ?, 'ACCEPTED', ?, ?, ?) RETURNING id",
+                            Long.class, event.getId(), ranger.getId(), reserve.getManager().getId(), offeredAt, offeredAt);
+                    jdbcTemplate.update("UPDATE events SET current_assignment_id = ? WHERE id = ?", assignmentId, event.getId());
+                    addLog(event, "ASSIGNMENT_OFFERED", ranger.getFullName(), reserve.getManager(), minutesAgo(ageMinutes));
+                    addLog(event, "ASSIGNMENT_ACCEPTED", ranger.getFullName(), reserve.getManager(), minutesAgo(ageMinutes).plusSeconds(30));
                 });
     }
 
@@ -277,8 +283,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         Area area = reserve.getArea();
         Event event = new Event(reserve, priority, status, type, description,
                 lerp(area.getMinLatitude(), area.getMaxLatitude(), latFraction),
-                lerp(area.getMinLongitude(), area.getMaxLongitude(), lngFraction),
-                null);
+                lerp(area.getMinLongitude(), area.getMaxLongitude(), lngFraction));
         if (status == EventStatus.CLOSED) {
             event.setClosedAt(now);
         }
