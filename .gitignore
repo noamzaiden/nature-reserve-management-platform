@@ -64,3 +64,6 @@ uploads/
 .fresh-repo/
 .linear-repo/
 mobile-app/app/src/main/java/com/reserve/mobile/SELECT id.sql
+
+# Docker Compose secrets
+.env
