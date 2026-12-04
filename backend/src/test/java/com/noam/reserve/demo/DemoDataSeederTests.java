@@ -1,5 +1,7 @@
 package com.noam.reserve.demo;
 
+import com.noam.reserve.auth.AuthService;
+import com.noam.reserve.auth.dto.LoginRequestDto;
 import com.noam.reserve.events.Event;
 import com.noam.reserve.events.EventRepository;
 import com.noam.reserve.events.EventType;
@@ -44,6 +46,9 @@ class DemoDataSeederTests {
     @Autowired
     private EventRepository eventRepository;
 
+    @Autowired
+    private AuthService authService;
+
     @Test
     @Transactional
     void demoManagersOwnTheirReserves() {
@@ -73,6 +78,15 @@ class DemoDataSeederTests {
 
         assertEquals(4, rangerRepository.findByReserveIdInOrderByFullNameAsc(List.of(carmel.getId())).size());
         assertEquals("Yossi Mizrahi", fire.getCurrentAssignment().getRanger().getFullName());
+    }
+
+    @Test
+    void demoRangersCanSignInToTheApp() {
+        LoginRequestDto request = new LoginRequestDto();
+        request.setEmail("dana.peretz@reserve.local");
+        request.setPassword("ReserveDemo2026!");
+
+        assertEquals("RANGER", authService.login(request).role());
     }
 
     @Test
