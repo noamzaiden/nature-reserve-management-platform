@@ -27,7 +27,12 @@ Uses the web dashboard to:
 - sign in
 - request reserve responsibility
 - create, update, prioritize, publish, and close events
+- keep the roster of field rangers in each reserve and send them to events
 - manage reserve-facing operational data such as published traveler alerts and reserve POIs
+
+### Field ranger
+
+Works in one reserve. Rangers do not sign in yet: the reserve manager keeps their contact details and availability and calls them by phone when an event needs someone on the ground.
 
 ### Traveler
 
@@ -163,16 +168,36 @@ Expected outcome:
 2. Create a manager account or sign in with an existing manager account.
 3. Request assignment to a reserve if needed.
 4. Once assigned, open the manager workspace.
-5. Create a reserve event with its type, priority, description, and coordinates.
-6. Update event status as the situation changes.
-7. Publish the event when it should be visible to travelers.
-8. Unpublish or close the event when it is no longer relevant.
-9. Manage reserve POIs or related reserve data if your workflow requires it.
+5. Create a reserve event by choosing **+ Event** in the control center and clicking its location on the map.
+6. Open the event and send a ranger from the **Assigned ranger** section.
+7. Update event status as the situation changes.
+8. Publish the event when it should be visible to travelers.
+9. Unpublish or close the event when it is no longer relevant.
+10. Manage reserve POIs or related reserve data if your workflow requires it.
 
 Expected outcome:
 
 - published events become visible through the public traveler API
 - unpublished or closed events stop appearing to travelers as active alerts
+- the ranger handling an event is shown on the event and on the Rangers page
+
+## Managing Rangers
+
+The **Rangers** page lists the rangers of every reserve you manage. Other managers never see them.
+
+1. Add a ranger with their name, phone number (unique within the reserve), and optional notes. Rangers stay with their reserve, so a new manager of the reserve inherits them.
+2. Keep each ranger's status current: **Available**, **Busy** (doing other work), **On a report**, or **Off duty**. The status shows how long it has been in place.
+3. Tap a phone number to call the ranger.
+4. To send a ranger, open an event and choose them under **Assigned ranger**. Available rangers are listed first, and off-duty rangers cannot be chosen.
+
+Statuses follow the work automatically:
+
+- assigning a ranger sets them to **On a report** and moves an open event to **In progress**
+- closing the event, or reassigning it, makes the ranger **Available** again when they have no other open events
+- reopening a closed event puts its ranger back on it, unless they went off duty
+- a ranger who still handles open events cannot be removed
+
+Every assignment and removal is recorded in the event's history.
 
 ## Traveler Workflow In The Android App
 
@@ -221,7 +246,14 @@ Expected outcome:
 1. Manager requests reserve responsibility in the web dashboard.
 2. Administrator reviews the request.
 3. Administrator assigns the manager to the reserve.
-4. Manager gains reserve-specific operational access in the web dashboard.
+4. Manager gains reserve-specific operational access in the web dashboard, including the reserve's rangers.
+
+### Ranger dispatch flow
+
+1. A traveler report or a staff event appears in the manager's control center.
+2. The manager opens it and assigns an available ranger from the same reserve.
+3. The manager calls the ranger, and the event moves to in progress.
+4. When the manager closes the event, the ranger becomes available for the next one.
 
 ## Storage And Data Notes
 
@@ -271,7 +303,8 @@ If you need to present the system in class or in a final demo:
 5. Publish the event.
 6. Switch to the Android app and show the hazard appearing on the map.
 7. Submit a traveler report with a description and optional photo.
-8. Explain that the backend stores the report and media for later staff review.
+8. Back in the dashboard, open the new report, assign an available ranger, and show the ranger's status change on the Rangers page.
+9. Close the report and show the ranger becoming available again.
 
 ## Summary
 

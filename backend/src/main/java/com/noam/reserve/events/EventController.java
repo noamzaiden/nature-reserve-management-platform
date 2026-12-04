@@ -1,5 +1,6 @@
 package com.noam.reserve.events;
 
+import com.noam.reserve.events.dto.EventAssignmentRequestDto;
 import com.noam.reserve.events.dto.EventHistoryEntryDto;
 import com.noam.reserve.events.dto.EventRequestDto;
 import com.noam.reserve.events.dto.EventResponseDto;
@@ -54,6 +55,14 @@ public class EventController {
             @Valid @RequestBody EventUpdateRequestDto request
     ) {
         return ResponseEntity.ok(eventService.updateDetails(id, request));
+    }
+
+    @PatchMapping("/{id}/assignment")
+    public ResponseEntity<EventResponseDto> assignRanger(
+            @PathVariable Long id,
+            @RequestBody EventAssignmentRequestDto request
+    ) {
+        return ResponseEntity.ok(eventService.assignRanger(id, request));
     }
 
     @PatchMapping("/{id}/status")

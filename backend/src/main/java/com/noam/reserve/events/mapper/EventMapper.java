@@ -14,7 +14,8 @@ public interface EventMapper {
 
     @Mapping(source = "reserve.id", target = "reserveId")
     @Mapping(source = "reserve.name", target = "reserveName")
-    @Mapping(source = "assignedUser.id", target = "assignedUserId")
+    @Mapping(source = "assignedRanger.id", target = "assignedRangerId")
+    @Mapping(source = "assignedRanger.fullName", target = "assignedRangerName")
     EventResponseDto toDto(Event event);
 
     EventMediaDto toMediaDto(EventMedia media);
@@ -27,7 +28,7 @@ public interface EventMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "closedAt", ignore = true)
     @Mapping(target = "reserve", ignore = true)
-    @Mapping(target = "assignedUser", ignore = true)
+    @Mapping(target = "assignedRanger", ignore = true)
     @Mapping(target = "media", ignore = true)
     @Mapping(target = "origin", ignore = true)
     @Mapping(target = "reporterName", ignore = true)

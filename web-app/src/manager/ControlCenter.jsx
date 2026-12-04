@@ -21,7 +21,7 @@ const centerCoordinates = (reserve) => ({
   longitude: reserve.centerLongitude?.toFixed(5) ?? ''
 })
 
-export default function ControlCenter({ reserve, headerActions, selectedEventId, onSelectEvent, onEventCreated }) {
+export default function ControlCenter({ reserve, rangers, headerActions, selectedEventId, onSelectEvent, onEventCreated }) {
   const toast = useToast()
   const { pois, poiTypes, createPoi, updatePoi, deletePoi, createPoiType } = useReservePois(reserve.id)
   const [tab, setTab] = useState('map')
@@ -38,6 +38,8 @@ export default function ControlCenter({ reserve, headerActions, selectedEventId,
   const filteredEvents = useMemo(() => reserve.reserveEvents.filter((event) => matchesEventFilters(event, filters)), [reserve.reserveEvents, filters])
   const poiTypeOptions = useMemo(() => [...poiTypes, { id: CUSTOM_TYPE, name: 'New type...' }], [poiTypes])
   const defaultTypeId = poiTypes[0] ? String(poiTypes[0].id) : ''
+  const reserveRangerCount = rangers.filter((ranger) => ranger.reserveId === reserve.id).length
+  const availableRangers = rangers.filter((ranger) => ranger.reserveId === reserve.id && ranger.status === 'AVAILABLE').length
 
   // new place forms start with the first type once the types have loaded
   useEffect(() => {
@@ -171,7 +173,7 @@ export default function ControlCenter({ reserve, headerActions, selectedEventId,
       <PageHeader
         eyebrow={reserve.region}
         title={reserve.displayName}
-        subtitle={`${reserve.totalActiveEvents} active events · ${reserve.publishedEvents} public alerts · ${reserve.travelerReports} traveler reports`}
+        subtitle={`${reserve.totalActiveEvents} active events · ${reserve.publishedEvents} public alerts · ${availableRangers} of ${reserveRangerCount} rangers available`}
         actions={<>{headerActions}<SegmentedControl label="Workspace" value={tab} onChange={setTab} options={[['map', 'Map', 'map'], ['places', 'Places', 'pin']]} /></>}
       />
 

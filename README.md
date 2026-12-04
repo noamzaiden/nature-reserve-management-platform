@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/noamzaiden/nature-reserve-management-system-solo/actions/workflows/ci.yml/badge.svg)](https://github.com/noamzaiden/nature-reserve-management-system-solo/actions/workflows/ci.yml)
 
-A full-stack platform for keeping hikers safe in Israeli nature reserves. Reserve managers track hazards on a live map and decide what the public sees. Travelers get nearby alerts on their phone, even without signal, and can report new problems with a photo and an exact location. An administrator assigns reserves to managers.
+A full-stack platform for running Israeli nature reserves and keeping hikers safe. Reserve managers track hazards on a live map, send their field rangers to deal with them, and decide what the public sees. Travelers get nearby alerts on their phone, even without signal, and can report new problems with a photo and an exact location. An administrator assigns reserves to managers.
 
 ![Manager control center](docs/images/web-manager-map.png)
 
@@ -30,7 +30,8 @@ A full-stack platform for keeping hikers safe in Israeli nature reserves. Reserv
 **Reserve managers (web)**
 - Overview of every assigned reserve, with key numbers and the events that need attention first
 - Control center: reserve map with filters, and events or places created by clicking the map
-- Event drawer: change status and priority, publish to travelers, tidy up a traveler's wording, view photos, and see the full change history
+- Event drawer: send a ranger, change status and priority, publish to travelers, tidy up a traveler's wording, view photos, and see the full change history
+- Rangers: keep the field team of each reserve with contact details and availability (available, busy, on a report, off duty), call them with one tap, and see who handles which report. Availability follows the work: sending a ranger puts them on the report, and closing it frees them.
 - Manage points of interest and request access to more reserves
 
 **Administrator (web)**
@@ -45,6 +46,7 @@ A full-stack platform for keeping hikers safe in Israeli nature reserves. Reserv
 | **Offline first** | The last feed is saved to disk atomically, so the app opens instantly and works without signal. Syncing pauses in the background and backs off from 5 to 60 seconds after failures. |
 | **Database work** | Admin counts come from one grouped query instead of loading every event. Entity graphs and fetch joins prevent N+1 queries, and indexes (including a partial index for the public feed) cover the hot paths. |
 | **Responsive dashboard** | Changes update a single item in place instead of reloading the whole dashboard. Data refreshes live only while the tab is visible, POIs load only for the open reserve, and search is debounced. |
+| **Dispatch rules** | Ranger availability is kept in step with events in one service: assigning, reassigning, closing, reopening, and deleting each update the ranger, and every change goes into the audit history. Rangers are scoped to their reserve, so a manager only ever sees their own team. |
 | **Security** | JWT with secret length checks, BCrypt, per-client rate limits on sign-in, sign-up, and reports, timing-safe sign-in, reserve ownership checks in every service, public payloads without reporter names, and HTTPS-only release builds. |
 | **Reliability** | One JSON error format for every failure, timestamps stored in UTC (`TIMESTAMPTZ`), request timeouts, report photos compressed and streamed in chunks, and an audit trail for every event change. |
 | **Operations** | Docker Compose for the whole stack, nginx with a same-origin API proxy and caching headers, health and readiness probes, a non-root container, Flyway migrations, and an optional demo data loader. |
@@ -54,21 +56,25 @@ A full-stack platform for keeping hikers safe in Israeli nature reserves. Reserv
 
 ### Web dashboard
 
-| Manager overview | Event details and history |
+| Manager overview | Rangers |
 | --- | --- |
-| ![Manager overview](docs/images/web-manager-overview.png) | ![Event drawer](docs/images/web-manager-event.png) |
+| ![Manager overview](docs/images/web-manager-overview.png) | ![Rangers](docs/images/web-manager-rangers.png) |
 
-| Places | Reserve access requests |
+| Event with its ranger and history | Places |
 | --- | --- |
-| ![Places](docs/images/web-manager-places.png) | ![Manager requests](docs/images/web-manager-requests.png) |
+| ![Event drawer](docs/images/web-manager-event.png) | ![Places](docs/images/web-manager-places.png) |
 
 | Administrator catalog | Administrator reserve view |
 | --- | --- |
 | ![Administrator catalog](docs/images/web-admin-catalog.png) | ![Administrator reserve view](docs/images/web-admin-reserve.png) |
 
-| Sign in | Approving requests |
+| Reserve access requests | Approving requests |
 | --- | --- |
-| ![Sign in](docs/images/web-login.png) | ![Administrator requests](docs/images/web-admin-requests.png) |
+| ![Manager requests](docs/images/web-manager-requests.png) | ![Administrator requests](docs/images/web-admin-requests.png) |
+
+| Sign in | Phone layout |
+| --- | --- |
+| ![Sign in](docs/images/web-login.png) | <img src="docs/images/web-phone.png" width="240" alt="Dashboard on a phone"> |
 
 ### Android app
 
@@ -136,8 +142,8 @@ With `DEMO_DATA_ENABLED=true` (the default in `.env.example`), the first start c
 | Account | Password | What it shows |
 | --- | --- | --- |
 | `admin@reserve.local` | `ADMIN_BOOTSTRAP_PASSWORD` from `.env` | Catalog, requests, assignments |
-| `maya.levi@reserve.local` | `ReserveDemo2026!` | Mount Carmel and Hai-Bar Carmel |
-| `daniel.cohen@reserve.local` | `ReserveDemo2026!` | Ein Gedi and Makhtesh Ramon |
+| `maya.levi@reserve.local` | `ReserveDemo2026!` | Mount Carmel and Hai-Bar Carmel, with five rangers |
+| `daniel.cohen@reserve.local` | `ReserveDemo2026!` | Ein Gedi and Makhtesh Ramon, with three rangers |
 | `noa.bendavid@reserve.local` | `ReserveDemo2026!` | No reserve yet, one pending request |
 
 The Google Maps key needs the Maps JavaScript API enabled and should be restricted to `http://localhost:5173/*`.
@@ -193,7 +199,10 @@ On Windows, `run-system.cmd` starts the database, API, and dashboard in separate
 | `GET /api/events?closedWithinDays=30` | Manager | Open events plus recently closed ones |
 | `POST /api/events`, `PATCH /api/events/{id}` | Manager | Create an event, or correct its type, text, or location |
 | `PATCH /api/events/{id}/status`, `/priority`, `/publish` | Manager | Event workflow |
+| `PATCH /api/events/{id}/assignment` | Manager | Send a ranger of the same reserve, or remove them |
 | `GET /api/events/{id}/history` | Manager | Audit trail of every change |
+| `GET/POST /api/rangers`, `PUT/DELETE /api/rangers/{id}` | Manager | The rangers of the manager's reserves |
+| `PATCH /api/rangers/{id}/status` | Manager | Mark a ranger available, busy, on a report, or off duty |
 | `GET/POST/PUT/DELETE /api/reserves/{id}/pois` | Manager | Points of interest |
 | `POST /api/reserve-requests`, `GET /api/reserve-requests/mine` | Manager | Request access to a reserve |
 | `GET /api/admin/reserves`, `PATCH /api/admin/reserves/{id}/assignment` | Admin | Catalog and assignments |
@@ -210,7 +219,7 @@ cd web-app && npm run build
 cd mobile-app && ./gradlew assembleDebug assembleRelease
 ```
 
-Backend tests cover HTTP behavior (health, errors, rate limiting, ETag revalidation), feed filtering and privacy, the event workflow and its access rules, POI rules, the reserve catalog, and the demo loader. The [CI workflow](.github/workflows/ci.yml) runs all of it, plus both Docker image builds, on every pull request.
+Backend tests cover HTTP behavior (health, errors, rate limiting, ETag revalidation), feed filtering and privacy, the event workflow and its access rules, ranger management and every dispatch rule, POI rules, the reserve catalog, and the demo loader. The [CI workflow](.github/workflows/ci.yml) runs all of it, plus both Docker image builds, on every pull request.
 
 ## Project structure
 

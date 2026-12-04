@@ -11,10 +11,11 @@ function greeting() {
   return 'Good evening'
 }
 
-export default function OverviewPage({ profile, isLoading, reserveSummaries, events, headerActions, onOpenReserve, onOpenEvent, onOpenRequests }) {
+export default function OverviewPage({ profile, isLoading, reserveSummaries, events, rangers, headerActions, onOpenReserve, onOpenEvent, onOpenRequests }) {
   const firstName = profile.name.split(' ')[0]
   const activeEvents = events.filter((event) => event.status !== 'CLOSED')
-  const reportsToReview = activeEvents.filter((event) => event.origin === 'TRAVELER_REPORT' && !event.publishedToTravelers)
+  const unassigned = activeEvents.filter((event) => !event.assignedRangerId)
+  const availableRangers = rangers.filter((ranger) => ranger.status === 'AVAILABLE')
   const attention = eventsNeedingAttention(events).slice(0, ATTENTION_LIMIT)
 
   if (!isLoading && reserveSummaries.length === 0) {
@@ -42,8 +43,8 @@ export default function OverviewPage({ profile, isLoading, reserveSummaries, eve
         <div className="stat-grid">
           <StatCard icon="alert" value={activeEvents.length} label="Active events" />
           <StatCard icon="fire" tone="danger" value={activeEvents.filter((event) => event.priority === 'HIGH').length} label="High priority" />
-          <StatCard icon="traveler" tone="info" value={reportsToReview.length} label="Reports to review" />
-          <StatCard icon="eye" tone="warning" value={activeEvents.filter((event) => event.publishedToTravelers).length} label="Public alerts" />
+          <StatCard icon="users" tone="warning" value={unassigned.length} label="Without a ranger" />
+          <StatCard icon="check" tone="info" value={`${availableRangers.length}/${rangers.length}`} label="Rangers available" />
         </div>
         <div className="grid-main-side">
           <Card title="Your reserves" subtitle="Open a reserve to work on its map and events.">

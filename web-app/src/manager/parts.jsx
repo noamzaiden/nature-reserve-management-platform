@@ -105,6 +105,7 @@ export function EventItem({ event, isSelected, onSelect, showReserve = false }) 
         <StatusBadge status={event.status} />
         {event.origin === 'TRAVELER_REPORT' ? <Badge tone="traveler">Traveler report</Badge> : null}
         {event.publishedToTravelers ? <Badge tone="success">Public</Badge> : null}
+        {event.assignedRangerName ? <span className="badge badge-neutral"><Icon name="users" size={12} />{event.assignedRangerName}</span> : null}
         {showReserve ? <span className="subtle">{event.reserveName}</span> : null}
       </span>
     </button>

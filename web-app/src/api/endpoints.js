@@ -32,7 +32,16 @@ export const eventApi = {
   updateStatus: (eventId, status) => data(api.patch(`/api/events/${eventId}/status`, null, { params: { status } })),
   updatePriority: (eventId, priority) => data(api.patch(`/api/events/${eventId}/priority`, null, { params: { priority } })),
   updatePublished: (eventId, published) => data(api.patch(`/api/events/${eventId}/publish`, null, { params: { published } })),
-  history: (eventId) => data(api.get(`/api/events/${eventId}/history`))
+  history: (eventId) => data(api.get(`/api/events/${eventId}/history`)),
+  assignRanger: (eventId, rangerId) => data(api.patch(`/api/events/${eventId}/assignment`, { rangerId }))
+}
+
+export const rangerApi = {
+  list: () => data(api.get('/api/rangers')),
+  create: (body) => data(api.post('/api/rangers', body)),
+  update: (rangerId, body) => data(api.put(`/api/rangers/${rangerId}`, body)),
+  updateStatus: (rangerId, status) => data(api.patch(`/api/rangers/${rangerId}/status`, null, { params: { status } })),
+  remove: (rangerId) => data(api.delete(`/api/rangers/${rangerId}`))
 }
 
 export const poiApi = {
