@@ -158,6 +158,13 @@ public class ReservePoiService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ReservePoiResponseDto> getAllPublicPois() {
+        return reservePoiRepository.findAllForActiveReserves().stream()
+                .map(this::toPoiResponse)
+                .toList();
+    }
+
     private Reserve getManagedReserve(Long reserveId) {
         User currentUser = currentUserService.getRequiredManager();
         Reserve reserve = reserveRepository.findById(reserveId)

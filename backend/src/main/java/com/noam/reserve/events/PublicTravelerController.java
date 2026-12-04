@@ -1,13 +1,16 @@
 package com.noam.reserve.events;
 
 import com.noam.reserve.events.dto.EventResponseDto;
+import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
+import com.noam.reserve.events.dto.TravelerFeedDto;
 import com.noam.reserve.reserves.ReservePoiService;
 import com.noam.reserve.reserves.dto.ReservePoiResponseDto;
 import com.noam.reserve.reserves.ReserveService;
 import com.noam.reserve.reserves.dto.ReserveResponseDto;
 import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -26,15 +29,26 @@ public class PublicTravelerController {
     private final ReservePoiService reservePoiService;
     private final ReserveService reserveService;
     private final TravelerMediaStorageService travelerMediaStorageService;
+    private final TravelerFeedService travelerFeedService;
 
     public PublicTravelerController(EventService eventService,
                                     ReservePoiService reservePoiService,
                                     ReserveService reserveService,
-                                    TravelerMediaStorageService travelerMediaStorageService) {
+                                    TravelerMediaStorageService travelerMediaStorageService,
+                                    TravelerFeedService travelerFeedService) {
         this.eventService = eventService;
         this.reservePoiService = reservePoiService;
         this.reserveService = reserveService;
         this.travelerMediaStorageService = travelerMediaStorageService;
+        this.travelerFeedService = travelerFeedService;
+    }
+
+    // clients send the last ETag back and get 304 Not Modified when nothing changed
+    @GetMapping("/feed")
+    public ResponseEntity<TravelerFeedDto> getFeed() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache())
+                .body(travelerFeedService.getFeed());
     }
 
     @GetMapping("/reserves")
@@ -43,7 +57,7 @@ public class PublicTravelerController {
     }
 
     @GetMapping("/events")
-    public List<EventResponseDto> getPublishedEvents(@RequestParam Long reserveId) {
+    public List<PublicEventDto> getPublishedEvents(@RequestParam Long reserveId) {
         return eventService.getPublishedForTravelers(reserveId);
     }
 

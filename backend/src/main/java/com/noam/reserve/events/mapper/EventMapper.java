@@ -5,6 +5,7 @@ import com.noam.reserve.events.EventMedia;
 import com.noam.reserve.events.dto.EventRequestDto;
 import com.noam.reserve.events.dto.EventMediaDto;
 import com.noam.reserve.events.dto.EventResponseDto;
+import com.noam.reserve.events.dto.PublicEventDto;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -17,6 +18,9 @@ public interface EventMapper {
     EventResponseDto toDto(Event event);
 
     EventMediaDto toMediaDto(EventMedia media);
+
+    @Mapping(source = "reserve.id", target = "reserveId")
+    PublicEventDto toPublicDto(Event event);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
