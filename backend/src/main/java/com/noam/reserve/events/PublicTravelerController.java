@@ -13,17 +13,21 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/public")
 @Validated
 public class PublicTravelerController {
+
+    private static final long MEDIA_CACHE_DAYS = 365;
 
     private final EventService eventService;
     private final ReservePoiService reservePoiService;
@@ -74,10 +78,14 @@ public class PublicTravelerController {
         return ResponseEntity.ok(eventService.createTravelerReport(request, attachments));
     }
 
+    // stored names are random UUIDs, so a file never changes and can be cached for a long time
     @GetMapping("/media/{fileName:.+}")
     public ResponseEntity<Resource> getMedia(@PathVariable String fileName) {
         Resource resource = travelerMediaStorageService.loadAsResource(fileName);
+        MediaType contentType = MediaTypeFactory.getMediaType(resource).orElse(MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
+                .contentType(contentType)
+                .cacheControl(CacheControl.maxAge(MEDIA_CACHE_DAYS, TimeUnit.DAYS).cachePublic().immutable())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
                 .body(resource);
     }
