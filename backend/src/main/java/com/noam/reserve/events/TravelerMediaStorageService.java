@@ -1,5 +1,6 @@
 package com.noam.reserve.events;
 
+import com.noam.reserve.common.errors.NotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -90,16 +91,16 @@ public class TravelerMediaStorageService {
 
             // only direct children of the storage directory can be served
             if (!storageDirectory.equals(filePath.getParent()) || !hasServableExtension(filePath)) {
-                throw new IllegalArgumentException("Media file not found");
+                throw new NotFoundException("Media file not found");
             }
 
             Resource resource = new UrlResource(filePath.toUri());
             if (!resource.exists()) {
-                throw new IllegalArgumentException("Media file not found");
+                throw new NotFoundException("Media file not found");
             }
             return resource;
         } catch (MalformedURLException | InvalidPathException exception) {
-            throw new IllegalArgumentException("Media file not found");
+            throw new NotFoundException("Media file not found");
         }
     }
 

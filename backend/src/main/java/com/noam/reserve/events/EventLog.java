@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "event_logs")
@@ -32,7 +32,7 @@ public class EventLog {
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     public EventLog(Event event, String action, String note, User performedBy) {
         this.event = event;
@@ -46,5 +46,5 @@ public class EventLog {
     public String getAction() { return action; }
     public String getNote() { return note; }
     public User getPerformedBy() { return performedBy; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
+    public Instant getCreatedAt() { return createdAt; }
 }

@@ -1,6 +1,6 @@
 package com.noam.reserve.requests.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record ReserveCreationRequestResponseDto(
         Long id,
@@ -10,7 +10,7 @@ public record ReserveCreationRequestResponseDto(
         Long requestedByUserId,
         String requestedByName,
         String requestedByEmail,
-        LocalDateTime createdAt,
-        LocalDateTime resolvedAt
+        Instant createdAt,
+        Instant resolvedAt
 ) {
 }

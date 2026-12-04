@@ -3,7 +3,7 @@ package com.noam.reserve.admin.dto;
 import com.noam.reserve.events.dto.EventResponseDto;
 import com.noam.reserve.reserves.dto.AreaDto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 public record AdminReserveDetailDto(
@@ -18,7 +18,7 @@ public record AdminReserveDetailDto(
         Double centerLatitude,
         Double centerLongitude,
         boolean active,
-        LocalDateTime createdAt,
+        Instant createdAt,
         List<EventResponseDto> events
 ) {
 }

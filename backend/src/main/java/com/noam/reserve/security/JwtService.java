@@ -3,16 +3,22 @@ package com.noam.reserve.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
 
 @Service
 public class JwtService {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
+    private static final int MIN_SECRET_BYTES = 32;
 
     private final SecretKey key;
     private final long expirationSeconds;
@@ -21,10 +27,14 @@ public class JwtService {
                       @Value("${app.security.jwt.expiration-seconds:3600}") long expirationSeconds) {
         if (secret == null || secret.isBlank()) {
             // no shared default, so tokens can never be forged from the source code
-            System.err.println("JWT_SECRET is not set. Using a random key, so sessions end when the server restarts.");
+            log.warn("JWT_SECRET is not set. Using a random key, so sessions end when the server restarts.");
             this.key = Jwts.SIG.HS256.key().build();
         } else {
-            this.key = Keys.hmacShaKeyFor(secret.getBytes());
+            byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+            if (secretBytes.length < MIN_SECRET_BYTES) {
+                throw new IllegalStateException("JWT_SECRET must be at least " + MIN_SECRET_BYTES + " bytes long");
+            }
+            this.key = Keys.hmacShaKeyFor(secretBytes);
         }
         this.expirationSeconds = expirationSeconds;
     }

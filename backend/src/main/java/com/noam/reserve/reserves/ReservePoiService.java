@@ -1,5 +1,6 @@
 package com.noam.reserve.reserves;
 
+import com.noam.reserve.common.errors.ConflictException;
 import com.noam.reserve.common.errors.NotFoundException;
 import com.noam.reserve.reserves.dto.ReservePoiRequestDto;
 import com.noam.reserve.reserves.dto.ReservePoiResponseDto;
@@ -139,7 +140,7 @@ public class ReservePoiService {
             throw new IllegalArgumentException("Default POI types cannot be deleted");
         }
         if (reservePoiRepository.existsByTypeId(typeId)) {
-            throw new IllegalArgumentException("Cannot delete a POI type that is still in use");
+            throw new ConflictException("Cannot delete a POI type that is still in use");
         }
 
         reservePoiTypeRepository.delete(type);
@@ -182,7 +183,7 @@ public class ReservePoiService {
         reservePoiTypeRepository.findByReserveIdAndNameIgnoreCase(reserveId, normalizedName)
                 .ifPresent(existing -> {
                     if (!existing.getId().equals(currentTypeId)) {
-                        throw new IllegalArgumentException("A POI type with this name already exists for the reserve");
+                        throw new ConflictException("A POI type with this name already exists for the reserve");
                     }
                 });
     }

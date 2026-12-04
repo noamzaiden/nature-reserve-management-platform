@@ -1,12 +1,12 @@
 package com.noam.reserve.reserves.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record ReservePoiTypeResponseDto(
         Long id,
         Long reserveId,
         String name,
         boolean systemDefault,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
 }

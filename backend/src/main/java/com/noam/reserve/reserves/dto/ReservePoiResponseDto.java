@@ -1,6 +1,6 @@
 package com.noam.reserve.reserves.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record ReservePoiResponseDto(
         Long id,
@@ -11,6 +11,6 @@ public record ReservePoiResponseDto(
         String description,
         Double latitude,
         Double longitude,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
 }

@@ -2,7 +2,7 @@ package com.noam.reserve.admin.dto;
 
 import com.noam.reserve.reserves.dto.AreaDto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record AdminReserveSummaryDto(
         Long id,
@@ -18,6 +18,6 @@ public record AdminReserveSummaryDto(
         boolean active,
         long totalEvents,
         long openEvents,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
 }
