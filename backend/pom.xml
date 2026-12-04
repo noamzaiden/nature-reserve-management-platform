@@ -9,10 +9,10 @@
         <relativePath/>
     </parent>
     <groupId>com.noam</groupId>
-    <artifactId>fleetcommand</artifactId>
+    <artifactId>reserve-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>fleetcommand</name>
-    <description>fleetcommand</description>
+    <name>reserve-backend</name>
+    <description>REST API for the nature reserve management system</description>
 
     <properties>
         <java.version>17</java.version>
