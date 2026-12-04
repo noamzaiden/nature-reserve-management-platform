@@ -4,6 +4,7 @@ import com.noam.reserve.auth.dto.LoginRequestDto;
 import com.noam.reserve.auth.dto.LoginResponseDto;
 import com.noam.reserve.auth.dto.SignupRequestDto;
 import com.noam.reserve.auth.dto.UserProfileDto;
+import com.noam.reserve.common.errors.ConflictException;
 import com.noam.reserve.common.errors.InvalidCredentialsException;
 import com.noam.reserve.security.CurrentUserService;
 import com.noam.reserve.security.JwtService;
@@ -52,7 +53,7 @@ public class AuthService {
 
     public LoginResponseDto signup(SignupRequestDto request) {
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("An account with this email already exists");
+            throw new ConflictException("An account with this email already exists");
         }
 
         User user = new User();
