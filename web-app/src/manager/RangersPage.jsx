@@ -3,13 +3,66 @@ import { errorMessage } from '../api/client'
 import { rangerApi } from '../api/endpoints'
 import Icon, { EVENT_TYPE_ICONS } from '../components/Icon'
 import { useToast } from '../components/Toasts'
-import { Card, EmptyState, PageHeader, SearchField, SegmentedControl, StatCard } from '../components/ui'
+import { Badge, Card, EmptyState, PageHeader, SearchField, SegmentedControl, StatCard } from '../components/ui'
 import { formatEventType } from '../lib/eventTypes'
-import { RANGER_STATUSES, formatPhone, formatRangerStatus, sortByAvailability, statusSince } from '../lib/rangers'
+import { MANAGER_STATUS_CHOICES, RANGER_STATUSES, formatChangedBy, formatPhone, formatRangerStatus, presenceOf, sortByAvailability, statusSince } from '../lib/rangers'
 
 const emptyForm = { reserveId: '', fullName: '', phone: '', notes: '', status: 'AVAILABLE' }
 
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('')
+
+// the ranger's sign-in for the mobile app; only their manager can create or change it
+function AppAccessPanel({ ranger, onSaved }) {
+  const toast = useToast()
+  const [email, setEmail] = useState(ranger.account?.email || '')
+  const [password, setPassword] = useState('')
+  const [isSaving, setSaving] = useState(false)
+  const account = ranger.account
+
+  async function run(request, message) {
+    setSaving(true)
+    try {
+      onSaved(await request())
+      setPassword('')
+      toast.success(message)
+    } catch (error) {
+      toast.error(errorMessage(error, 'Could not update app access.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function save(event) {
+    event.preventDefault()
+    const body = { email, password: password || null }
+    const message = !account
+      ? `${ranger.fullName} can now sign in to the app.`
+      : password ? 'Password changed. The ranger was signed out of the app.' : 'Email updated.'
+    run(() => rangerApi.saveAccount(ranger.id, body), message)
+  }
+
+  function remove() {
+    if (window.confirm(`Remove ${ranger.fullName}'s app access? They will be signed out.`)) {
+      run(() => rangerApi.removeAccount(ranger.id), 'App access removed.')
+    }
+  }
+
+  return (
+    <form className="access-panel" onSubmit={save}>
+      <div className="list-item-head">
+        <div><h3>App access</h3><p className="subtle">{account ? presenceOf(ranger).label : 'Let this ranger receive assignments in the mobile app.'}</p></div>
+        {account ? <Badge tone={account.enabled ? 'success' : 'neutral'}>{account.enabled ? 'Active' : 'Paused'}</Badge> : null}
+      </div>
+      <label className="field">Email<input type="email" value={email} maxLength={255} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" required /></label>
+      <label className="field">{account ? 'New password' : 'Password'}<input type="password" value={password} minLength={8} maxLength={72} onChange={(event) => setPassword(event.target.value)} placeholder={account ? 'Leave empty to keep the current one' : 'At least 8 characters'} required={!account} autoComplete="new-password" /><span className="field-hint">Share it with the ranger in person. Changing it signs them out.</span></label>
+      <div className="form-actions">
+        {account ? <button type="button" className="btn btn-ghost btn-sm" disabled={isSaving} onClick={remove}>Remove access</button> : null}
+        {account ? <button type="button" className="btn btn-secondary btn-sm" disabled={isSaving} onClick={() => run(() => rangerApi.setAccountEnabled(ranger.id, !account.enabled), account.enabled ? 'App access paused.' : 'App access resumed.')}>{account.enabled ? 'Pause access' : 'Resume access'}</button> : null}
+        <button type="submit" className="btn btn-primary btn-sm" disabled={isSaving}>{account ? 'Save' : 'Give app access'}</button>
+      </div>
+    </form>
+  )
+}
 
 export default function RangersPage({ rangers, reserveSummaries, headerActions, onRangerSaved, onRangerRemoved, onOpenEvent, onRequestReserve }) {
   const toast = useToast()
@@ -54,7 +107,8 @@ export default function RangersPage({ rangers, reserveSummaries, headerActions, 
     try {
       // with one reserve the selector is hidden, so the form may not have one yet
       const reserveId = form.reserveId || reserveSummaries[0]?.id
-      const body = { ...form, reserveId: Number(reserveId) }
+      // status changes happen in the list, so editing only sends the details
+      const body = editingId ? { ...form, reserveId: Number(reserveId), status: null } : { ...form, reserveId: Number(reserveId) }
       const saved = editingId ? await rangerApi.update(editingId, body) : await rangerApi.create(body)
       onRangerSaved(saved)
       toast.success(editingId ? `Saved ${saved.fullName}.` : `Added ${saved.fullName} to the team.`)
@@ -142,22 +196,27 @@ export default function RangersPage({ rangers, reserveSummaries, headerActions, 
                         {hasManyReserves ? <span className="subtle">{ranger.reserveName}</span> : null}
                       </div>
                       <a className="ranger-phone" href={`tel:${ranger.phone}`}><Icon name="phone" size={14} />{formatPhone(ranger.phone)}</a>
+                      <span className={`presence presence-${presenceOf(ranger).tone}`}><i />{presenceOf(ranger).label}</span>
                       {ranger.notes ? <span className="subtle">{ranger.notes}</span> : null}
                       {ranger.assignments.length > 0 ? (
                         <div className="badge-row">
                           {ranger.assignments.map((assignment) => (
-                            <button key={assignment.eventId} type="button" className="assignment-chip" onClick={() => onOpenEvent(assignment.eventId)} title={assignment.description || ''}>
-                              <Icon name={EVENT_TYPE_ICONS[assignment.type]} size={13} />{formatEventType(assignment.type)}
+                            <button key={assignment.assignmentId} type="button" className={assignment.assignmentStatus === 'PENDING' ? 'assignment-chip is-pending' : 'assignment-chip'} onClick={() => onOpenEvent(assignment.eventId)} title={assignment.description || ''}>
+                              <Icon name={EVENT_TYPE_ICONS[assignment.type]} size={13} />{assignment.assignmentStatus === 'PENDING' ? 'Waiting to answer: ' : ''}{formatEventType(assignment.type)}
                             </button>
                           ))}
                         </div>
                       ) : null}
                     </div>
                     <div className="ranger-status">
-                      <select className={`select-compact status-select status-${ranger.status.toLowerCase()}`} aria-label={`Status of ${ranger.fullName}`} value={ranger.status} onChange={(event) => changeStatus(ranger, event.target.value)}>
-                        {RANGER_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                      </select>
-                      <span className="subtle">{statusSince(ranger)}</span>
+                      {ranger.status === 'ON_ASSIGNMENT' ? (
+                        <Badge tone="in_progress">On a report</Badge>
+                      ) : (
+                        <select className={`select-compact status-select status-${ranger.status.toLowerCase()}`} aria-label={`Status of ${ranger.fullName}`} value={ranger.status} onChange={(event) => changeStatus(ranger, event.target.value)}>
+                          {MANAGER_STATUS_CHOICES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                      )}
+                      <span className="subtle">{statusSince(ranger)}{formatChangedBy(ranger.statusChangedBy) ? ` · ${formatChangedBy(ranger.statusChangedBy)}` : ''}</span>
                     </div>
                     <div className="ranger-actions">
                       <button type="button" className="icon-button" onClick={() => startEdit(ranger)} title="Edit" aria-label={`Edit ${ranger.fullName}`}><Icon name="edit" size={16} /></button>
@@ -176,13 +235,17 @@ export default function RangersPage({ rangers, reserveSummaries, headerActions, 
               ) : null}
               <label className="field">Full name<input type="text" value={form.fullName} maxLength={100} onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))} placeholder="Dana Peretz" required /></label>
               <label className="field">Phone<input type="tel" value={form.phone} maxLength={30} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} placeholder="050-1234567" required /></label>
-              <label className="field">Status<select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}>{RANGER_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+              {!editingId ? <label className="field">Status<select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}>{MANAGER_STATUS_CHOICES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : null}
               <label className="field">Notes<textarea value={form.notes} maxLength={500} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Certifications, vehicle, usual area" /></label>
               <div className="form-actions">
                 {editingId ? <button type="button" className="btn btn-secondary" onClick={resetForm}>Cancel</button> : null}
                 <button type="submit" className="btn btn-primary" disabled={isSaving}>{editingId ? 'Save changes' : 'Add ranger'}</button>
               </div>
+              {!editingId ? <p className="subtle">After adding a ranger, edit them to give app access.</p> : null}
             </form>
+            {editingId && rangers.some((ranger) => ranger.id === editingId) ? (
+              <AppAccessPanel key={editingId} ranger={rangers.find((ranger) => ranger.id === editingId)} onSaved={onRangerSaved} />
+            ) : null}
           </Card>
         </div>
       </div>

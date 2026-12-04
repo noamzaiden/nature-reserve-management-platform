@@ -215,10 +215,10 @@ public class RangerService {
 
     // managers set availability and shifts; "on a report" only comes from taking an assignment
     private void applyManagerStatus(Ranger ranger, RangerStatus status) {
-        rejectManualAssignmentStatus(status);
         if (status == ranger.getStatus()) {
             return;
         }
+        rejectManualAssignmentStatus(status);
         if (assignmentService.isHandlingAnEvent(ranger)) {
             throw new ConflictException(ranger.getFullName() + " is handling a report. Reassign or close it first.");
         }
