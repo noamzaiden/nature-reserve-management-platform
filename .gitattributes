@@ -1,2 +1,8 @@
-/mvnw text eol=lf
+/backend/mvnw text eol=lf
+/mobile-app/gradlew text eol=lf
+*.sh text eol=lf
 *.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.jar binary
