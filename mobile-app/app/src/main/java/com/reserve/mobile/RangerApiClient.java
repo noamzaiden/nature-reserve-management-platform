@@ -142,7 +142,7 @@ final class RangerApiClient {
         for (int index = 0; index < array.length(); index++) {
             JSONObject item = array.optJSONObject(index);
             if (item != null) {
-                notifications.add(new RangerNotification(item.optLong("id"), text(item, "title"), text(item, "body"),
+                notifications.add(new RangerNotification(item.optLong("id"), text(item, "type"), text(item, "title"), text(item, "body"),
                         text(item, "createdAt"), item.optBoolean("read")));
             }
         }

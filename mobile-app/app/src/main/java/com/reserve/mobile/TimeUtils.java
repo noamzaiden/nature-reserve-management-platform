@@ -1,5 +1,7 @@
 package com.reserve.mobile;
 
+import android.content.Context;
+
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Locale;
@@ -28,6 +30,21 @@ final class TimeUtils {
         } catch (ParseException exception) {
             return -1L;
         }
+    }
+
+    // "Just now", "5 min ago", "3 h ago" or "2 d ago"
+    static String formatAge(Context context, long millis) {
+        long minutes = Math.max(0L, (System.currentTimeMillis() - millis) / 60000L);
+        if (minutes < 1L) {
+            return context.getString(R.string.time_now);
+        }
+        if (minutes < 60L) {
+            return context.getString(R.string.time_minutes, (int) minutes);
+        }
+        if (minutes < 1440L) {
+            return context.getString(R.string.time_hours, (int) (minutes / 60L));
+        }
+        return context.getString(R.string.time_days, (int) (minutes / 1440L));
     }
 
     // Helper methods
