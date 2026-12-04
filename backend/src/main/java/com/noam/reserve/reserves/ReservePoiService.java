@@ -195,7 +195,8 @@ public class ReservePoiService {
                 });
     }
 
-    private void ensureDefaultTypes(Reserve reserve) {
+    // public so the demo data loader can create the same default types
+    public void ensureDefaultTypes(Reserve reserve) {
         if (reservePoiTypeRepository.existsByReserveId(reserve.getId())) {
             return;
         }
