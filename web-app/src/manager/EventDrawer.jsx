@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { errorMessage, resolveMediaUrl } from '../api/client'
 import { eventApi } from '../api/endpoints'
 import Drawer from '../components/Drawer'
@@ -7,7 +7,7 @@ import { useToast } from '../components/Toasts'
 import { Badge, PriorityBadge, SegmentedControl, StatusBadge } from '../components/ui'
 import { EVENT_TYPES, PRIORITIES, STATUSES, formatEventType, formatPriority, formatStatus } from '../lib/eventTypes'
 import { formatCoordinates, formatDate, formatRelativeTime } from '../lib/format'
-import { formatPhone, formatRangerStatus, rangerStatusTone, sortByAvailability } from '../lib/rangers'
+import AssignmentSection from './AssignmentSection'
 
 const ACTION_LABELS = {
   EVENT_CREATED: 'Event created',
@@ -17,7 +17,14 @@ const ACTION_LABELS = {
   PUBLISH_STATE_UPDATED: 'Visibility changed',
   DETAILS_UPDATED: 'Details edited',
   RANGER_ASSIGNED: 'Ranger assigned',
-  RANGER_UNASSIGNED: 'Ranger removed'
+  RANGER_UNASSIGNED: 'Ranger removed',
+  ASSIGNMENT_OFFERED: 'Sent to',
+  ASSIGNMENT_ACCEPTED: 'Accepted by',
+  ASSIGNMENT_DECLINED: 'Declined by',
+  ASSIGNMENT_COMPLETED: 'Finished by',
+  ASSIGNMENT_RELEASED: 'Handed back by',
+  ASSIGNMENT_CANCELLED: 'Taken off',
+  ASSIGNMENT_EXPIRED: 'No answer from'
 }
 
 // turns "OPEN to IN_PROGRESS" into "Open → In progress"
@@ -35,22 +42,21 @@ function readableNote(entry) {
   return entry.note
 }
 
+function historyTitle(entry) {
+  const label = ACTION_LABELS[entry.action] || entry.action
+  const note = readableNote(entry)
+  if (!note) {
+    return label
+  }
+  return entry.action.startsWith('ASSIGNMENT_') ? `${label} ${note}` : `${label}: ${note}`
+}
+
 export default function EventDrawer({ event, rangers, onClose, onEventUpdated, onOpenRangers }) {
   const toast = useToast()
   const [history, setHistory] = useState([])
   const [isEditing, setEditing] = useState(false)
   const [draft, setDraft] = useState({ type: event.type, description: event.description || '' })
   const [isSaving, setSaving] = useState(false)
-  const [chosenRangerId, setChosenRangerId] = useState('')
-  const [historyVersion, setHistoryVersion] = useState(0)
-
-  // only rangers of this reserve can be sent, available ones first
-  const reserveRangers = useMemo(
-    () => sortByAvailability(rangers.filter((ranger) => ranger.reserveId === event.reserveId)),
-    [rangers, event.reserveId]
-  )
-  const assignedRanger = rangers.find((ranger) => ranger.id === event.assignedRangerId) || null
-  const isClosed = event.status === 'CLOSED'
 
   // reload the history after every change and whenever someone else updates the event
   useEffect(() => {
@@ -86,12 +92,11 @@ export default function EventDrawer({ event, rangers, onClose, onEventUpdated, o
     }
   }
 
-  async function assign(rangerId) {
-    const ranger = reserveRangers.find((candidate) => candidate.id === rangerId)
-    const message = rangerId ? `${ranger?.fullName || 'The ranger'} is on it.` : 'Ranger removed from the event.'
-    if (await run(() => eventApi.assignRanger(event.id, rangerId), message)) {
-      setChosenRangerId('')
-    }
+  async function assign(rangerId, instructions, ranger) {
+    const message = !rangerId
+      ? 'The ranger was taken off this event.'
+      : ranger?.account ? `Sent to ${ranger.fullName}. Waiting for an answer.` : `${ranger?.fullName || 'The ranger'} is on it.`
+    return run(() => eventApi.assignRanger(event.id, rangerId, instructions || null), message)
   }
 
   const media = event.media || []
@@ -119,36 +124,7 @@ export default function EventDrawer({ event, rangers, onClose, onEventUpdated, o
         <SegmentedControl label="Priority" value={event.priority} options={PRIORITIES} onChange={(priority) => priority !== event.priority && run(() => eventApi.updatePriority(event.id, priority), `Priority set to ${formatPriority(priority).toLowerCase()}.`)} />
       </section>
 
-      <section className="drawer-section">
-        <h3>Assigned ranger</h3>
-        {event.assignedRangerId ? (
-          <div className="assignee-card">
-            <span className={`ranger-avatar status-${(assignedRanger?.status || 'off_duty').toLowerCase()}`} aria-hidden="true">{event.assignedRangerName.split(' ').map((part) => part[0]).join('').slice(0, 2)}</span>
-            <div className="ranger-main">
-              <strong>{event.assignedRangerName}</strong>
-              {assignedRanger ? <a className="ranger-phone" href={`tel:${assignedRanger.phone}`}><Icon name="phone" size={14} />{formatPhone(assignedRanger.phone)}</a> : null}
-            </div>
-            {assignedRanger ? <Badge tone={rangerStatusTone(assignedRanger.status)}>{formatRangerStatus(assignedRanger.status)}</Badge> : null}
-            {!isClosed ? <button type="button" className="btn btn-ghost btn-sm" disabled={isSaving} onClick={() => assign(null)}>Remove</button> : null}
-          </div>
-        ) : isClosed ? <p className="subtle">No ranger was assigned.</p> : null}
-        {!isClosed && reserveRangers.length > 0 ? (
-          <div className="assign-row">
-            <select className="input" aria-label="Ranger to assign" value={chosenRangerId} onChange={(changeEvent) => setChosenRangerId(changeEvent.target.value)}>
-              <option value="">{event.assignedRangerId ? 'Send someone else...' : 'Choose a ranger...'}</option>
-              {reserveRangers.filter((ranger) => ranger.id !== event.assignedRangerId).map((ranger) => (
-                <option key={ranger.id} value={ranger.id} disabled={ranger.status === 'OFF_DUTY'}>
-                  {ranger.fullName} · {formatRangerStatus(ranger.status)}{ranger.assignments.length ? ` (${ranger.assignments.length} open)` : ''}
-                </option>
-              ))}
-            </select>
-            <button type="button" className="btn btn-primary btn-sm" disabled={!chosenRangerId || isSaving} onClick={() => assign(Number(chosenRangerId))}>{event.assignedRangerId ? 'Reassign' : 'Assign'}</button>
-          </div>
-        ) : null}
-        {!isClosed && reserveRangers.length === 0 ? (
-          <p className="subtle">This reserve has no rangers yet. <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenRangers}>Add rangers</button></p>
-        ) : null}
-      </section>
+      <AssignmentSection event={event} rangers={rangers} isSaving={isSaving} onAssign={assign} onOpenRangers={onOpenRangers} />
 
       <div className={event.publishedToTravelers ? 'publish-box is-published' : 'publish-box'}>
         <div>
@@ -198,7 +174,7 @@ export default function EventDrawer({ event, rangers, onClose, onEventUpdated, o
           <ol className="timeline">
             {history.map((entry) => (
               <li key={entry.id}>
-                <strong>{ACTION_LABELS[entry.action] || entry.action}{readableNote(entry) ? `: ${readableNote(entry)}` : ''}</strong>
+                <strong>{historyTitle(entry)}</strong>
                 <span>{entry.performedByName || (entry.action === 'TRAVELER_REPORT_CREATED' ? 'Traveler' : 'System')} · {formatDate(entry.createdAt)}</span>
               </li>
             ))}

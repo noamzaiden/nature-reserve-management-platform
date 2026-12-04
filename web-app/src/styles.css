@@ -1589,6 +1589,26 @@ button.list-item:hover {
   border-top: 1px solid var(--border);
 }
 
+.assign-picker {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.assignee-note {
+  color: var(--gray-700);
+  font-size: 0.84rem;
+}
+
+.assignee-pending {
+  border-color: #fedf89;
+  background: var(--amber-50);
+}
+
+.assignee-accepted {
+  border-color: #b2ddff;
+  background: var(--blue-50);
+}
+
 .assignee-card {
   display: flex;
   align-items: center;

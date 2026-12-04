@@ -53,6 +53,13 @@ export default function App() {
     return () => window.clearTimeout(expiryTimer)
   }, [token, loadProfile, signOut])
 
+  // rangers work from the mobile app, so a ranger session never opens the dashboard
+  useEffect(() => {
+    if (profile?.role === 'RANGER') {
+      signOut('Rangers sign in from the mobile app.')
+    }
+  }, [profile, signOut])
+
   function handleSignedIn(newToken) {
     tokenStore.set(newToken)
     setSessionMessage('')
@@ -63,7 +70,7 @@ export default function App() {
     return <LoginPage onSignedIn={handleSignedIn} notice={sessionMessage} />
   }
 
-  if (!profile) {
+  if (!profile || profile.role === 'RANGER') {
     return (
       <main className="auth-panel" style={{ minHeight: '100vh' }}>
         <div className="auth-form">
