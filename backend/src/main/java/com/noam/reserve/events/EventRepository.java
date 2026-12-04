@@ -2,6 +2,7 @@ package com.noam.reserve.events;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -60,4 +61,9 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     boolean existsByAssignedRangerIdAndStatusNot(Long rangerId, EventStatus status);
 
     boolean existsByAssignedRangerIdAndStatusNotAndIdNot(Long rangerId, EventStatus status, Long eventId);
+
+    // before a ranger is removed, the closed events they handled keep their history but lose the link
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Event e set e.assignedRanger = null where e.assignedRanger.id = :rangerId")
+    int clearAssignedRanger(@Param("rangerId") Long rangerId);
 }

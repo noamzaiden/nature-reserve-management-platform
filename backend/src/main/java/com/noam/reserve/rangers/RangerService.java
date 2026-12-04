@@ -90,14 +90,15 @@ public class RangerService {
         return toResponses(List.of(ranger)).get(0);
     }
 
-    // closed events keep their history; the database clears their link to the ranger
+    // closed events keep the ranger's name in their history, only the link is removed
     @Transactional
     public void delete(Long rangerId) {
         Ranger ranger = getManagedRanger(rangerId);
         if (eventRepository.existsByAssignedRangerIdAndStatusNot(rangerId, EventStatus.CLOSED)) {
             throw new ConflictException(ranger.getFullName() + " still handles open reports. Reassign or close them first.");
         }
-        rangerRepository.delete(ranger);
+        eventRepository.clearAssignedRanger(rangerId);
+        rangerRepository.deleteById(rangerId);
     }
 
     // Helper methods

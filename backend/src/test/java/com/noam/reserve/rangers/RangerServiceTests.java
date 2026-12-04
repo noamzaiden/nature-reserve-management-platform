@@ -1,6 +1,13 @@
 package com.noam.reserve.rangers;
 
 import com.noam.reserve.common.errors.ConflictException;
+import com.noam.reserve.events.EventPriority;
+import com.noam.reserve.events.EventService;
+import com.noam.reserve.events.EventStatus;
+import com.noam.reserve.events.EventType;
+import com.noam.reserve.events.dto.EventAssignmentRequestDto;
+import com.noam.reserve.events.dto.EventRequestDto;
+import com.noam.reserve.events.dto.EventResponseDto;
 import com.noam.reserve.rangers.dto.RangerRequestDto;
 import com.noam.reserve.rangers.dto.RangerResponseDto;
 import com.noam.reserve.reserves.Reserve;
@@ -31,6 +38,9 @@ class RangerServiceTests {
 
     @Autowired
     private RangerService rangerService;
+
+    @Autowired
+    private EventService eventService;
 
     @Autowired
     private ReserveRepository reserveRepository;
@@ -119,7 +129,134 @@ class RangerServiceTests {
         assertTrue(!updated.statusUpdatedAt().isBefore(created.statusUpdatedAt()));
     }
 
+    // Assignment and availability
+
+    @Test
+    void assigningARangerStartsWorkOnTheEvent() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        EventResponseDto event = createEvent();
+
+        EventResponseDto assigned = eventService.assignRanger(event.getId(), assignment(ranger.id()));
+        RangerResponseDto busyRanger = findRanger(ranger.id());
+
+        assertEquals("Dana Peretz", assigned.getAssignedRangerName());
+        assertEquals(EventStatus.IN_PROGRESS, assigned.getStatus());
+        assertEquals(RangerStatus.ON_ASSIGNMENT, busyRanger.status());
+        assertEquals(event.getId(), busyRanger.assignments().get(0).eventId());
+        assertTrue(eventService.getHistory(event.getId()).stream().anyMatch(entry -> entry.action().equals("RANGER_ASSIGNED")));
+    }
+
+    @Test
+    void closingTheEventMakesTheRangerAvailableAgain() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        EventResponseDto event = createEvent();
+        eventService.assignRanger(event.getId(), assignment(ranger.id()));
+
+        EventResponseDto closed = eventService.updateStatus(event.getId(), EventStatus.CLOSED);
+        RangerResponseDto freedRanger = findRanger(ranger.id());
+
+        assertEquals(RangerStatus.AVAILABLE, freedRanger.status());
+        assertTrue(freedRanger.assignments().isEmpty());
+        assertEquals("Dana Peretz", closed.getAssignedRangerName());
+    }
+
+    @Test
+    void aRangerWithAnotherOpenEventStaysOnAssignment() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        EventResponseDto first = createEvent();
+        EventResponseDto second = createEvent();
+        eventService.assignRanger(first.getId(), assignment(ranger.id()));
+        eventService.assignRanger(second.getId(), assignment(ranger.id()));
+
+        eventService.updateStatus(first.getId(), EventStatus.CLOSED);
+
+        assertEquals(RangerStatus.ON_ASSIGNMENT, findRanger(ranger.id()).status());
+    }
+
+    @Test
+    void reassigningReleasesThePreviousRanger() {
+        RangerResponseDto dana = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        RangerResponseDto amir = rangerService.create(request(reserve.getId(), "Amir Haddad", "050-333-4444"));
+        EventResponseDto event = createEvent();
+        eventService.assignRanger(event.getId(), assignment(dana.id()));
+
+        eventService.assignRanger(event.getId(), assignment(amir.id()));
+
+        assertEquals(RangerStatus.AVAILABLE, findRanger(dana.id()).status());
+        assertEquals(RangerStatus.ON_ASSIGNMENT, findRanger(amir.id()).status());
+    }
+
+    @Test
+    void reopeningAClosedEventPutsItsRangerBackOnAssignment() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        EventResponseDto event = createEvent();
+        eventService.assignRanger(event.getId(), assignment(ranger.id()));
+        eventService.updateStatus(event.getId(), EventStatus.CLOSED);
+
+        eventService.updateStatus(event.getId(), EventStatus.OPEN);
+
+        assertEquals(RangerStatus.ON_ASSIGNMENT, findRanger(ranger.id()).status());
+    }
+
+    @Test
+    void rangersFromAnotherReserveCannotBeAssigned() {
+        signInAs(otherManager);
+        RangerResponseDto outsider = rangerService.create(request(otherReserve.getId(), "Amir Haddad", "050-333-4444"));
+        signInAs(manager);
+        EventResponseDto event = createEvent();
+
+        assertThrows(IllegalArgumentException.class, () -> eventService.assignRanger(event.getId(), assignment(outsider.id())));
+    }
+
+    @Test
+    void offDutyRangersCannotBeAssigned() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        rangerService.updateStatus(ranger.id(), RangerStatus.OFF_DUTY);
+        EventResponseDto event = createEvent();
+
+        assertThrows(ConflictException.class, () -> eventService.assignRanger(event.getId(), assignment(ranger.id())));
+    }
+
+    @Test
+    void aRangerWithOpenEventsCannotBeDeleted() {
+        RangerResponseDto ranger = rangerService.create(request(reserve.getId(), "Dana Peretz", "050-111-2222"));
+        EventResponseDto event = createEvent();
+        eventService.assignRanger(event.getId(), assignment(ranger.id()));
+
+        assertThrows(ConflictException.class, () -> rangerService.delete(ranger.id()));
+
+        eventService.updateStatus(event.getId(), EventStatus.CLOSED);
+        rangerService.delete(ranger.id());
+        assertTrue(rangerService.getMyRangers(null).isEmpty());
+    }
+
     // Helper methods
+    private EventResponseDto createEvent() {
+        return eventService.create(new EventRequestDto(
+                reserve.getId(),
+                EventPriority.HIGH,
+                EventStatus.OPEN,
+                EventType.FIRE,
+                "Smoke near the trail",
+                reserve.getCenterLatitude(),
+                reserve.getCenterLongitude(),
+                false
+        ));
+    }
+
+    private EventAssignmentRequestDto assignment(Long rangerId) {
+        EventAssignmentRequestDto request = new EventAssignmentRequestDto();
+        request.setRangerId(rangerId);
+        return request;
+    }
+
+    private RangerResponseDto findRanger(Long rangerId) {
+        return rangerService.getMyRangers(null).stream()
+                .filter(ranger -> ranger.id().equals(rangerId))
+                .findFirst()
+                .orElseThrow();
+    }
+
     private RangerRequestDto request(Long reserveId, String fullName, String phone) {
         RangerRequestDto request = new RangerRequestDto();
         request.setReserveId(reserveId);

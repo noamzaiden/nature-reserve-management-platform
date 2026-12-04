@@ -1,13 +1,18 @@
 package com.noam.reserve.events;
 
+import com.noam.reserve.common.errors.ConflictException;
 import com.noam.reserve.common.errors.NotFoundException;
-import com.noam.reserve.events.dto.EventRequestDto;
+import com.noam.reserve.events.dto.EventAssignmentRequestDto;
 import com.noam.reserve.events.dto.EventHistoryEntryDto;
+import com.noam.reserve.events.dto.EventRequestDto;
 import com.noam.reserve.events.dto.EventResponseDto;
 import com.noam.reserve.events.dto.EventUpdateRequestDto;
 import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
 import com.noam.reserve.events.mapper.EventMapper;
+import com.noam.reserve.rangers.Ranger;
+import com.noam.reserve.rangers.RangerRepository;
+import com.noam.reserve.rangers.RangerStatus;
 import com.noam.reserve.reserves.Reserve;
 import com.noam.reserve.reserves.ReserveRepository;
 import com.noam.reserve.security.CurrentUserService;
@@ -29,17 +34,19 @@ public class EventService {
 
     private final EventRepository eventRepository;
     private final ReserveRepository reserveRepository;
+    private final RangerRepository rangerRepository;
     private final EventMapper eventMapper;
     private final EventLogRepository eventLogRepository;
     private final CurrentUserService currentUserService;
     private final TravelerMediaStorageService travelerMediaStorageService;
 
-    public EventService(EventRepository eventRepository, ReserveRepository reserveRepository,
+    public EventService(EventRepository eventRepository, ReserveRepository reserveRepository, RangerRepository rangerRepository,
                         EventMapper eventMapper, EventLogRepository eventLogRepository,
                         CurrentUserService currentUserService,
                         TravelerMediaStorageService travelerMediaStorageService) {
         this.eventRepository = eventRepository;
         this.reserveRepository = reserveRepository;
+        this.rangerRepository = rangerRepository;
         this.eventMapper = eventMapper;
         this.eventLogRepository = eventLogRepository;
         this.currentUserService = currentUserService;
@@ -154,9 +161,55 @@ public class EventService {
 
         event.setStatus(status);
         event.setClosedAt(status == EventStatus.CLOSED ? Instant.now() : null);
+        syncAssignedRanger(event, previous);
         Event saved = eventRepository.save(event);
         createLog(saved, "STATUS_UPDATED", previous.name() + " to " + status.name(), currentUserEntity());
         return eventMapper.toDto(saved);
+    }
+
+    // putting a ranger on an event starts work on it; the previous ranger is released
+    @Transactional
+    public EventResponseDto assignRanger(Long id, EventAssignmentRequestDto request) {
+        Event event = findAccessibleEvent(id);
+        Ranger previous = event.getAssignedRanger();
+        User actor = currentUserEntity();
+
+        if (request.getRangerId() == null) {
+            if (previous == null) {
+                return eventMapper.toDto(event);
+            }
+            event.setAssignedRanger(null);
+            releaseRanger(previous, event.getId());
+            createLog(event, "RANGER_UNASSIGNED", previous.getFullName(), actor);
+            return eventMapper.toDto(eventRepository.save(event));
+        }
+
+        if (event.getStatus() == EventStatus.CLOSED) {
+            throw new IllegalArgumentException("Closed events cannot be assigned. Reopen the event first.");
+        }
+        Ranger ranger = rangerRepository.findWithReserveById(request.getRangerId())
+                .orElseThrow(() -> new NotFoundException("Ranger not found: " + request.getRangerId()));
+        if (!ranger.getReserve().getId().equals(event.getReserve().getId())) {
+            throw new IllegalArgumentException("This ranger works in a different reserve");
+        }
+        if (previous != null && previous.getId().equals(ranger.getId())) {
+            return eventMapper.toDto(event);
+        }
+        if (ranger.getStatus() == RangerStatus.OFF_DUTY) {
+            throw new ConflictException(ranger.getFullName() + " is off duty. Change their status before assigning them.");
+        }
+
+        event.setAssignedRanger(ranger);
+        ranger.changeStatus(RangerStatus.ON_ASSIGNMENT);
+        if (previous != null) {
+            releaseRanger(previous, event.getId());
+        }
+        createLog(event, "RANGER_ASSIGNED", ranger.getFullName(), actor);
+        if (event.getStatus() == EventStatus.OPEN) {
+            event.setStatus(EventStatus.IN_PROGRESS);
+            createLog(event, "STATUS_UPDATED", "OPEN to IN_PROGRESS", actor);
+        }
+        return eventMapper.toDto(eventRepository.save(event));
     }
 
     @Transactional
@@ -238,7 +291,33 @@ public class EventService {
     @Transactional
     public void delete(Long id) {
         Event event = findAccessibleEvent(id);
+        if (event.getAssignedRanger() != null) {
+            releaseRanger(event.getAssignedRanger(), event.getId());
+        }
         eventRepository.delete(event);
+    }
+
+    // closing frees the ranger; reopening puts them back on the event unless they went off duty
+    private void syncAssignedRanger(Event event, EventStatus previousStatus) {
+        Ranger ranger = event.getAssignedRanger();
+        if (ranger == null) {
+            return;
+        }
+        if (event.getStatus() == EventStatus.CLOSED) {
+            releaseRanger(ranger, event.getId());
+        } else if (previousStatus == EventStatus.CLOSED && ranger.getStatus() != RangerStatus.OFF_DUTY) {
+            ranger.changeStatus(RangerStatus.ON_ASSIGNMENT);
+        }
+    }
+
+    // only a ranger whose status came from assignments, with no other open event, becomes available
+    private void releaseRanger(Ranger ranger, Long eventId) {
+        if (ranger.getStatus() != RangerStatus.ON_ASSIGNMENT) {
+            return;
+        }
+        if (!eventRepository.existsByAssignedRangerIdAndStatusNotAndIdNot(ranger.getId(), EventStatus.CLOSED, eventId)) {
+            ranger.changeStatus(RangerStatus.AVAILABLE);
+        }
     }
 
     private Event findAccessibleEvent(Long id) {
