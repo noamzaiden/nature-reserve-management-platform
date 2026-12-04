@@ -20,7 +20,7 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
   const toast = useToast()
   const {
     reserves, events, requests, suggestions, rangers, isLoading, loadError, lastUpdated,
-    reload, replaceEvent, addEvent, addRequest, saveRanger, removeRanger
+    reload, replaceEvent, addEvent, addRequest, reloadRangers, saveRanger, removeRanger
   } = useManagerData()
   const [page, setPage] = useState('overview')
   const [selectedReserveId, setSelectedReserveId] = useState(null)
@@ -66,6 +66,12 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
       }
     }
     setPage('requests')
+  }
+
+  // a status change or an assignment can change a ranger's availability
+  function handleEventUpdated(event) {
+    replaceEvent(event)
+    reloadRangers()
   }
 
   async function refresh() {
@@ -122,12 +128,12 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
       user={profile}
       onSignOut={onSignOut}
     >
-      {page === 'overview' ? <OverviewPage profile={profile} isLoading={isLoading} reserveSummaries={reserveSummaries} events={events} headerActions={headerActions} onOpenReserve={openReserve} onOpenEvent={openEventDetails} onOpenRequests={() => setPage('requests')} /> : null}
+      {page === 'overview' ? <OverviewPage profile={profile} isLoading={isLoading} reserveSummaries={reserveSummaries} events={events} rangers={rangers} headerActions={headerActions} onOpenReserve={openReserve} onOpenEvent={openEventDetails} onOpenRequests={() => setPage('requests')} /> : null}
       {page === 'reserves' ? <ReservesPage reserveSummaries={reserveSummaries} headerActions={headerActions} onOpenReserve={openReserve} onOpenRequests={() => setPage('requests')} /> : null}
-      {page === 'control' && selectedReserve ? <ControlCenter key={selectedReserve.id} reserve={selectedReserve} headerActions={headerActions} selectedEventId={openEventId} onSelectEvent={(event) => setOpenEventId(event.id)} onEventCreated={(event) => { addEvent(event); setOpenEventId(event.id) }} /> : null}
+      {page === 'control' && selectedReserve ? <ControlCenter key={selectedReserve.id} reserve={selectedReserve} rangers={rangers} headerActions={headerActions} selectedEventId={openEventId} onSelectEvent={(event) => setOpenEventId(event.id)} onEventCreated={(event) => { addEvent(event); setOpenEventId(event.id) }} /> : null}
       {page === 'rangers' ? <RangersPage rangers={rangers} reserveSummaries={reserveSummaries} headerActions={headerActions} onRangerSaved={saveRanger} onRangerRemoved={removeRanger} onOpenEvent={openEventById} onRequestReserve={() => setPage('requests')} /> : null}
       {page === 'requests' ? <RequestsPage requests={requests} suggestions={suggestions} headerActions={headerActions} onCreateRequest={createRequest} /> : null}
-      {openEvent ? <EventDrawer key={openEvent.id} event={openEvent} onClose={() => setOpenEventId(null)} onEventUpdated={replaceEvent} /> : null}
+      {openEvent ? <EventDrawer key={openEvent.id} event={openEvent} rangers={rangers} onClose={() => setOpenEventId(null)} onEventUpdated={handleEventUpdated} onOpenRangers={() => { setOpenEventId(null); setPage('rangers') }} /> : null}
     </AppShell>
   )
 }

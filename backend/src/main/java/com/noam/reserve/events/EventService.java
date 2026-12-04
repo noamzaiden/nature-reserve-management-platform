@@ -181,7 +181,7 @@ public class EventService {
             event.setAssignedRanger(null);
             releaseRanger(previous, event.getId());
             createLog(event, "RANGER_UNASSIGNED", previous.getFullName(), actor);
-            return eventMapper.toDto(eventRepository.save(event));
+            return eventMapper.toDto(eventRepository.saveAndFlush(event));
         }
 
         if (event.getStatus() == EventStatus.CLOSED) {
@@ -209,7 +209,8 @@ public class EventService {
             event.setStatus(EventStatus.IN_PROGRESS);
             createLog(event, "STATUS_UPDATED", "OPEN to IN_PROGRESS", actor);
         }
-        return eventMapper.toDto(eventRepository.save(event));
+        // flushed first, so the response carries the new update time
+        return eventMapper.toDto(eventRepository.saveAndFlush(event));
     }
 
     @Transactional

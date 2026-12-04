@@ -141,6 +141,7 @@ class RangerServiceTests {
 
         assertEquals("Dana Peretz", assigned.getAssignedRangerName());
         assertEquals(EventStatus.IN_PROGRESS, assigned.getStatus());
+        assertTrue(assigned.getUpdatedAt().isAfter(event.getUpdatedAt()));
         assertEquals(RangerStatus.ON_ASSIGNMENT, busyRanger.status());
         assertEquals(event.getId(), busyRanger.assignments().get(0).eventId());
         assertTrue(eventService.getHistory(event.getId()).stream().anyMatch(entry -> entry.action().equals("RANGER_ASSIGNED")));
