@@ -1,48 +1,33 @@
 import { useEffect, useMemo, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { managerApi } from '../api/endpoints'
+import AppShell from '../components/AppShell'
 import { useToast } from '../components/Toasts'
+import { LiveStatus } from '../components/ui'
 import ControlCenter from './ControlCenter'
+import EventDrawer from './EventDrawer'
 import OverviewPage from './OverviewPage'
-import { NotificationPanel } from './parts'
+import { NotificationsButton } from './parts'
 import RequestsPage from './RequestsPage'
 import ReservesPage from './ReservesPage'
-import { buildNotifications, buildReserveSummaries } from './summaries'
+import { buildNotifications, buildReserveSummaries, highestActivePriority } from './summaries'
 import { useManagerData } from './useManagerData'
 
 const seenAlertsKey = (email) => `manager-seen-alerts-${email}`
 
-function ManagerNav({ page, onNavigate, selectedReserve }) {
-  const items = [
-    ['overview', 'Overview'],
-    ['reserves', 'Active reserves'],
-    ['control', selectedReserve ? selectedReserve.displayName : 'Control center'],
-    ['requests', 'Requests']
-  ]
-
-  return (
-    <nav className="manager-nav">
-      {items.map(([id, label]) => (
-        <button key={id} type="button" className={page === id ? 'manager-nav-button manager-nav-button-active' : 'manager-nav-button'} onClick={() => onNavigate(id)} disabled={id === 'control' && !selectedReserve}>
-          <span>{label}</span>
-        </button>
-      ))}
-    </nav>
-  )
-}
-
 export default function ManagerWorkspace({ profile, onSignOut }) {
   const toast = useToast()
-  const { reserves, events, requests, suggestions, isLoading, loadError, reload, replaceEvent, addEvent, addRequest } = useManagerData()
+  const { reserves, events, requests, suggestions, isLoading, loadError, lastUpdated, reload, replaceEvent, addEvent, addRequest } = useManagerData()
   const [page, setPage] = useState('overview')
   const [selectedReserveId, setSelectedReserveId] = useState(null)
-  const [isNotificationsOpen, setNotificationsOpen] = useState(false)
+  const [openEventId, setOpenEventId] = useState(null)
   const [seenIds, setSeenIds] = useState(() => JSON.parse(localStorage.getItem(seenAlertsKey(profile.email)) || '[]'))
 
   const reserveSummaries = useMemo(() => buildReserveSummaries(reserves, events), [reserves, events])
   const notifications = useMemo(() => buildNotifications(events, requests), [events, requests])
   const selectedReserve = reserveSummaries.find((reserve) => reserve.id === selectedReserveId) || reserveSummaries[0] || null
-  const unreadCount = notifications.filter((item) => !seenIds.includes(item.id)).length
+  const openEvent = events.find((event) => event.id === openEventId) || null
+  const openRequestCount = requests.filter((request) => request.status === 'OPEN').length
 
   useEffect(() => {
     localStorage.setItem(seenAlertsKey(profile.email), JSON.stringify(seenIds))
@@ -51,17 +36,24 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
   function openReserve(reserveId) {
     setSelectedReserveId(reserveId)
     setPage('control')
-    setNotificationsOpen(false)
+  }
+
+  function openEventDetails(event) {
+    setSelectedReserveId(event.reserveId)
+    setPage('control')
+    setOpenEventId(event.id)
   }
 
   function openNotification(item) {
     setSeenIds((current) => current.includes(item.id) ? current : [...current, item.id])
-    if (item.reserveId) {
-      openReserve(item.reserveId)
-    } else {
-      setPage('requests')
-      setNotificationsOpen(false)
+    if (item.eventId) {
+      const event = events.find((candidate) => candidate.id === item.eventId)
+      if (event) {
+        openEventDetails(event)
+        return
+      }
     }
+    setPage('requests')
   }
 
   async function refresh() {
@@ -84,36 +76,44 @@ export default function ManagerWorkspace({ profile, onSignOut }) {
     }
   }
 
+  const headerActions = (
+    <>
+      <LiveStatus lastUpdated={lastUpdated} isOffline={Boolean(loadError)} onRefresh={refresh} />
+      <NotificationsButton notifications={notifications} seenIds={seenIds} onOpenItem={openNotification} onMarkAllRead={() => setSeenIds(notifications.map((item) => item.id))} />
+    </>
+  )
+
+  const navItems = [
+    { id: 'overview', label: 'Overview', icon: 'overview' },
+    { id: 'reserves', label: 'Reserves', icon: 'reserves', badge: reserveSummaries.length || null },
+    { id: 'control', label: 'Control center', icon: 'map', disabled: !selectedReserve },
+    { id: 'requests', label: 'Requests', icon: 'inbox', badge: openRequestCount || null }
+  ]
+  const reserveNavItems = reserveSummaries.map((reserve) => ({
+    id: reserve.id,
+    label: reserve.displayName,
+    tone: highestActivePriority(reserve),
+    badge: reserve.totalActiveEvents || null
+  }))
+
   return (
-    <main className="shell">
-      <header className="topbar topbar-manager">
-        <div><p className="eyebrow">Manager Console</p><h1>Reserve operations center</h1><p className="muted">Signed in as <strong>{profile.name}</strong> ({profile.email})</p></div>
-        <div className="topbar-center-action">
-          <button className="refresh-button" type="button" onClick={refresh}>Refresh</button>
-        </div>
-        <div className="topbar-actions">
-          <div className="summary-pill"><span>{reserveSummaries.length}</span><small>Managed reserves</small></div>
-          <div className="summary-pill"><span>{events.filter((event) => event.status !== 'CLOSED').length}</span><small>Active events</small></div>
-          <button type="button" className="notification-bell" onClick={() => setNotificationsOpen((current) => !current)}><span>Alerts</span>{unreadCount ? <strong>{unreadCount}</strong> : null}</button>
-          <button className="danger-button" type="button" onClick={onSignOut}>Sign out</button>
-        </div>
-        {isNotificationsOpen ? <NotificationPanel notifications={notifications} unreadCount={unreadCount} seenIds={seenIds} onOpenItem={openNotification} onMarkAllRead={() => setSeenIds(notifications.map((item) => item.id))} onClose={() => setNotificationsOpen(false)} /> : null}
-      </header>
-
-      <ManagerNav page={page} onNavigate={setPage} selectedReserve={selectedReserve} />
-      {loadError ? <p className="error-banner">{loadError}</p> : null}
-      {isLoading ? <p className="status-note">Loading your manager workspace...</p> : null}
-
-      {page === 'overview' ? <OverviewPage profile={profile} reserveSummaries={reserveSummaries} events={events} requests={requests} notifications={notifications} onOpenReserve={openReserve} onOpenNotification={openNotification} onOpenRequests={() => setPage('requests')} /> : null}
-      {page === 'reserves' ? <ReservesPage reserveSummaries={reserveSummaries} selectedReserveId={selectedReserve?.id} onOpenReserve={openReserve} /> : null}
-      {page === 'control' ? (
-        <section className="manager-page stack">
-          {selectedReserve
-            ? <ControlCenter key={selectedReserve.id} reserve={selectedReserve} onEventCreated={addEvent} onEventUpdated={replaceEvent} />
-            : <article className="panel"><p className="empty-state">Choose a reserve from the active reserves page to open its control center.</p></article>}
-        </section>
-      ) : null}
-      {page === 'requests' ? <RequestsPage requests={requests} suggestions={suggestions} onCreateRequest={createRequest} /> : null}
-    </main>
+    <AppShell
+      roleLabel="Reserve manager"
+      navItems={navItems}
+      activeId={page}
+      onNavigate={setPage}
+      secondaryTitle="Your reserves"
+      secondaryItems={reserveNavItems}
+      activeSecondaryId={page === 'control' ? selectedReserve?.id : null}
+      onSecondaryNavigate={openReserve}
+      user={profile}
+      onSignOut={onSignOut}
+    >
+      {page === 'overview' ? <OverviewPage profile={profile} isLoading={isLoading} reserveSummaries={reserveSummaries} events={events} headerActions={headerActions} onOpenReserve={openReserve} onOpenEvent={openEventDetails} onOpenRequests={() => setPage('requests')} /> : null}
+      {page === 'reserves' ? <ReservesPage reserveSummaries={reserveSummaries} headerActions={headerActions} onOpenReserve={openReserve} onOpenRequests={() => setPage('requests')} /> : null}
+      {page === 'control' && selectedReserve ? <ControlCenter key={selectedReserve.id} reserve={selectedReserve} headerActions={headerActions} selectedEventId={openEventId} onSelectEvent={(event) => setOpenEventId(event.id)} onEventCreated={(event) => { addEvent(event); setOpenEventId(event.id) }} /> : null}
+      {page === 'requests' ? <RequestsPage requests={requests} suggestions={suggestions} headerActions={headerActions} onCreateRequest={createRequest} /> : null}
+      {openEvent ? <EventDrawer key={openEvent.id} event={openEvent} onClose={() => setOpenEventId(null)} onEventUpdated={replaceEvent} /> : null}
+    </AppShell>
   )
 }
