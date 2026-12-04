@@ -39,8 +39,8 @@ android {
         applicationId 'com.reserve.mobile'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1.0'
         manifestPlaceholders = [MAPS_API_KEY: mapsApiKey]
 
         buildConfigField 'String', 'BACKEND_API_BASE', "\"${backendApiBase}\""
@@ -50,7 +50,11 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // release builds must use an HTTPS backend
+            buildConfigField 'String', 'BACKEND_API_BASE', "\"${getConfigValue('RELEASE_BACKEND_API_BASE', 'https://reserve.example.com/api/public')}\""
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
