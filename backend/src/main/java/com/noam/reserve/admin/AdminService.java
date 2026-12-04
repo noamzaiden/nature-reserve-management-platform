@@ -24,7 +24,7 @@ import com.noam.reserve.users.UserRole;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -75,7 +75,7 @@ public class AdminService {
         ReserveCreationRequest request = reserveCreationRequestRepository.findById(requestId)
                 .orElseThrow(() -> new NotFoundException("Reserve request not found: " + requestId));
         request.setStatus(status);
-        request.setResolvedAt(status == ReserveRequestStatus.OPEN ? null : LocalDateTime.now());
+        request.setResolvedAt(status == ReserveRequestStatus.OPEN ? null : Instant.now());
         return toRequestResponse(reserveCreationRequestRepository.save(request));
     }
 
@@ -211,7 +211,7 @@ public class AdminService {
         ReserveCreationRequest reserveRequest = reserveCreationRequestRepository.findById(reserveRequestId)
                 .orElseThrow(() -> new NotFoundException("Reserve request not found: " + reserveRequestId));
         reserveRequest.setStatus(status);
-        reserveRequest.setResolvedAt(status == ReserveRequestStatus.OPEN ? null : LocalDateTime.now());
+        reserveRequest.setResolvedAt(status == ReserveRequestStatus.OPEN ? null : Instant.now());
         reserveCreationRequestRepository.save(reserveRequest);
     }
 

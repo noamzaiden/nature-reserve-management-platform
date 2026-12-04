@@ -3,7 +3,7 @@ package com.noam.reserve.reserves.dto;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Objects;
 
 @Getter
@@ -17,12 +17,12 @@ public class ReserveResponseDto {
     private Long managerUserId;
     private Double centerLatitude;
     private Double centerLongitude;
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     public ReserveResponseDto() {
     }
 
-    public ReserveResponseDto(Long id, String name, String region, String displayName, AreaDto area, Long managerUserId, Double centerLatitude, Double centerLongitude, LocalDateTime createdAt) {
+    public ReserveResponseDto(Long id, String name, String region, String displayName, AreaDto area, Long managerUserId, Double centerLatitude, Double centerLongitude, Instant createdAt) {
         this.id = id;
         this.name = name;
         this.region = region;

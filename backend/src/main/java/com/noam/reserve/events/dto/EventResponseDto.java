@@ -7,7 +7,7 @@ import com.noam.reserve.events.EventOrigin;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -27,9 +27,9 @@ public class EventResponseDto {
     private Double latitude;
     private Double longitude;
     private Long assignedUserId;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-    private LocalDateTime closedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
+    private Instant closedAt;
     private List<EventMediaDto> media;
 
     public EventResponseDto() {
@@ -38,7 +38,7 @@ public class EventResponseDto {
     public EventResponseDto(Long id, Long reserveId, String reserveName, EventPriority priority, EventStatus status, EventType type,
                             EventOrigin origin, String description, String reporterName, boolean publishedToTravelers,
                             Double latitude, Double longitude, Long assignedUserId,
-                            LocalDateTime createdAt, LocalDateTime updatedAt, LocalDateTime closedAt,
+                            Instant createdAt, Instant updatedAt, Instant closedAt,
                             List<EventMediaDto> media) {
         this.id = id;
         this.reserveId = reserveId;

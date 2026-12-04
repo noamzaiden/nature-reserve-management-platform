@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -146,7 +146,7 @@ public class EventService {
         validateReserveAccess(event.getReserve().getId());
         event.setStatus(status);
         if (status == EventStatus.CLOSED) {
-            event.setClosedAt(LocalDateTime.now());
+            event.setClosedAt(Instant.now());
         } else {
             event.setClosedAt(null);
         }

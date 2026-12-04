@@ -1,12 +1,12 @@
 package com.noam.reserve.common.errors;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 
 public class ApiError {
 
-    private final LocalDateTime timestamp;
+    private final Instant timestamp;
     private final int status;
     private final String error;
     private final String message;
@@ -18,7 +18,7 @@ public class ApiError {
     }
 
     public ApiError(int status, String error, String message, String path, Map<String, String> validationErrors) {
-        this.timestamp = LocalDateTime.now();
+        this.timestamp = Instant.now();
         this.status = status;
         this.error = error;
         this.message = message;
@@ -26,7 +26,7 @@ public class ApiError {
         this.validationErrors = validationErrors;
     }
 
-    public LocalDateTime getTimestamp() {
+    public Instant getTimestamp() {
         return timestamp;
     }
 

@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "reserve_poi_types")
@@ -35,7 +35,7 @@ public class ReservePoiType {
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     public ReservePoiType(Reserve reserve, String name, boolean systemDefault) {
         this.reserve = reserve;
@@ -75,11 +75,11 @@ public class ReservePoiType {
         this.systemDefault = systemDefault;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
 }
