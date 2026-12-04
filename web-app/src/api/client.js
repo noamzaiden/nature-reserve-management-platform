@@ -1,6 +1,7 @@
 import axios from 'axios'
 
-export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+// an empty value means the API is served from the same origin, as in the Docker setup
+export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
 const TOKEN_KEY = 'reserve-web-token'
 const REQUEST_TIMEOUT_MS = 20000
