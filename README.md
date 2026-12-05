@@ -64,7 +64,7 @@ A full-stack platform for running Israeli nature reserves and keeping hikers saf
 | **Security** | JWT with secret length checks, BCrypt, per-client rate limits on sign-in, sign-up, and reports, timing-safe sign-in, reserve ownership checks in every service, public payloads without reporter or ranger details, report tracking by unguessable token, and HTTPS-only release builds. |
 | **Reliability** | One JSON error format for every failure, timestamps stored in UTC (`TIMESTAMPTZ`), request timeouts, report photos compressed and streamed in chunks, and an audit trail for every event change. |
 | **Operations** | Docker Compose for the whole stack, nginx with a same-origin API proxy and caching headers, health and readiness probes, a non-root container, Flyway migrations, and an optional demo data loader. |
-| **Quality** | Backend tests run against a throwaway PostgreSQL through Testcontainers, including HTTP tests of the ranger API. ESLint guards the dashboard. CI lints, builds, and tests the backend, web app, Android app, and both Docker images on every pull request. |
+| **Quality** | Backend tests run against a throwaway PostgreSQL through Testcontainers, including HTTP tests of the ranger API. ESLint guards the dashboard. CI lints, builds, and tests the backend, web app, and Android app, then starts the whole packaged system and checks it end to end on every pull request. |
 
 ## Screenshots
 
@@ -313,9 +313,10 @@ Errors always use the same shape: `timestamp`, `status`, `error`, `message`, `pa
 cd backend && ./mvnw verify     # needs Docker for Testcontainers
 cd web-app && npm run lint && npm run build
 cd mobile-app && ./gradlew assembleDebug assembleRelease
+bash .github/scripts/smoke-test.sh   # after docker compose up, from the repository root
 ```
 
-Backend tests cover HTTP behavior (health, errors, rate limiting, ETag revalidation), feed filtering and privacy, the event workflow and its access rules, ranger management, every assignment transition and its guards, ranger accounts and token revocation, the ranger API over HTTP, notifications, traveler report tracking, POI rules, the reserve catalog, and the demo loader. The [CI workflow](.github/workflows/ci.yml) runs all of it, plus both Docker image builds, on every pull request.
+Backend tests cover HTTP behavior (health, errors, rate limiting, ETag revalidation), feed filtering and privacy, the event workflow and its access rules, ranger management, every assignment transition and its guards, ranger accounts and token revocation, the ranger API over HTTP, notifications, traveler report tracking, POI rules, the reserve catalog, and the demo loader. The [CI workflow](.github/workflows/ci.yml) runs all of it on every pull request. It also builds both Docker images, starts the whole system from `.env.example`, and runs the [smoke test](.github/scripts/smoke-test.sh): the API is ready, the dashboard loads, and the admin can sign in through the dashboard and load the reserve catalog.
 
 ## Project structure
 
