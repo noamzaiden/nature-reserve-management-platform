@@ -13,6 +13,9 @@ services:
       POSTGRES_DB: reserves
       POSTGRES_USER: reserve
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      # bound to this computer only, so the API can also run from source (see Local development in the README)
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:

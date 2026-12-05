@@ -76,23 +76,27 @@ Four demo rangers can sign in to the Android app with the same password: `dana.p
 
 ## Local Development Startup
 
+Running from source uses the same database and `.env` as the Docker setup, so create `.env` first as described above. If the whole Docker stack is running, stop its API and dashboard with `docker compose stop backend web`.
+
 ### 1. Start PostgreSQL
 
-From the `backend` folder:
+From the repository root:
 
 ```bash
-docker compose up -d
+docker compose up -d db
 ```
 
-This starts the database on `localhost:5432`.
+This starts only the database, on `localhost:5432` (`DB_PORT` in `.env`).
 
 ### 2. Start the backend
 
 From the `backend` folder:
 
 ```bash
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
+
+The `dev` profile reads `../.env`, so the backend uses the same database password, admin password, and demo settings as Docker.
 
 Backend base URL:
 
@@ -110,6 +114,7 @@ Important backend endpoint groups:
 From the `web-app` folder:
 
 ```bash
+cp .env.example .env.local   # then add the Google Maps key
 npm install
 npm run dev
 ```

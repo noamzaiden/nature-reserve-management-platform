@@ -246,26 +246,32 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Debug builds reach the backend at `http://10.0.2.2:8080`. Release builds only allow HTTPS and read the address from `RELEASE_BACKEND_API_BASE`.
 
-### Local development without Docker for the apps
+### Local development
+
+Run the API and dashboard from source, against the same database and `.env` as the Docker setup:
 
 ```bash
-# database only
-cd backend && docker compose up -d
+# 1. database only, from the repository root
+docker compose up -d db
 
-# API on :8080 (choose an admin password of at least 12 characters)
-ADMIN_BOOTSTRAP_PASSWORD=choose-a-password DEMO_DATA_ENABLED=true ./mvnw spring-boot:run
+# 2. API on :8080; the dev profile reads ../.env, so no settings are typed
+cd backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
-# dashboard on :5173 with hot reload
-cd ../web-app && cp .env.example .env.local && npm install && npm run dev
+# 3. in a second terminal: dashboard on :5173 with hot reload
+cd web-app
+cp .env.example .env.local   # then add the Google Maps key
+npm install
+npm run dev
 ```
 
-On Windows, `run-system.cmd` starts the database, API, and dashboard in separate windows.
+If the whole Docker stack is running, stop its API and dashboard first with `docker compose stop backend web`.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | local development database | PostgreSQL connection |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | the compose database on `localhost:DB_PORT`, user `reserve`, password `POSTGRES_PASSWORD` | PostgreSQL connection. Docker sets them for the API container. |
 | `JWT_SECRET` | random per start | Token signing key, at least 32 bytes. Set it so sessions survive restarts. |
 | `JWT_EXPIRATION_SECONDS` | `3600` (`28800` in Docker) | Staff session length |
 | `JWT_RANGER_EXPIRATION_SECONDS` | `1209600` (14 days) | Ranger session length in the app; revoked at once by a password reset or paused access |
