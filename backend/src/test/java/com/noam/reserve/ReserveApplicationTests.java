@@ -64,6 +64,11 @@ class ReserveApplicationTests {
     }
 
     @Test
+    void legacyInspectorSampleUserIsRemoved() {
+        assertTrue(userRepository.findByEmail("inspector@reserve.local").isEmpty());
+    }
+
+    @Test
     @Transactional
     void publicReservesOnlyIncludeAssignedCatalogEntries() {
         int baselinePublicReserves = reserveService.getPublicReserves().size();
