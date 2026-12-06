@@ -1,6 +1,6 @@
 # Nature Reserve Management System
 
-[![CI](https://github.com/noamzaiden/nature-reserve-management-system-solo/actions/workflows/ci.yml/badge.svg)](https://github.com/noamzaiden/nature-reserve-management-system-solo/actions/workflows/ci.yml)
+[![CI](https://github.com/noamzaiden/nature-reserve-management-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/noamzaiden/nature-reserve-management-platform/actions/workflows/ci.yml)
 
 A full-stack platform for running Israeli nature reserves and keeping hikers safe. Reserve managers track hazards on a live map, send their field rangers to deal with them, and decide what the public sees. Rangers sign in to the same Android app the public uses, mark when they are available, and accept, decline, or finish the reports they are sent. Travelers get nearby alerts on their phone, even without signal, report new problems with a photo and an exact location, and see their reports get handled. An administrator assigns reserves to managers.
 
