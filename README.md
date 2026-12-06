@@ -64,7 +64,7 @@ A full-stack platform for running Israeli nature reserves and keeping hikers saf
 | **Security** | JWT with secret length checks, BCrypt, per-client rate limits on sign-in, sign-up, and reports, timing-safe sign-in, reserve ownership checks in every service, public payloads without reporter or ranger details, report tracking by unguessable token, and HTTPS-only release builds. |
 | **Reliability** | One JSON error format for every failure, timestamps stored in UTC (`TIMESTAMPTZ`), request timeouts, report photos compressed and streamed in chunks, and an audit trail for every event change. |
 | **Operations** | Docker Compose for the whole stack, nginx with a same-origin API proxy and caching headers, health and readiness probes, a non-root container, Flyway migrations, and an optional demo data loader. |
-| **Quality** | Backend tests run against a throwaway PostgreSQL through Testcontainers, including HTTP tests of the ranger API. ESLint guards the dashboard. CI lints, builds, and tests the backend, web app, and Android app, then starts the whole packaged system and checks it end to end on every pull request. |
+| **Quality** | Backend tests run against a throwaway PostgreSQL through Testcontainers, including HTTP tests of the ranger API. ESLint guards the dashboard. On every pull request, CI tests and builds the backend, lints and builds the dashboard, builds the Android app, then starts the whole packaged system and checks it end to end. |
 
 ## Screenshots
 

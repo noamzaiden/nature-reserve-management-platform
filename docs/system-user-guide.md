@@ -131,19 +131,12 @@ VITE_API_BASE_URL=http://localhost:8080
 
 ### 4. Start the Android app
 
-1. Open `mobile-app` in Android Studio, or build from the command line with `gradlew assembleDebug`.
-2. Copy `mobile-app/gradle.properties.example` to `mobile-app/gradle.properties`.
-3. Set your local values:
+Requires Android Studio Koala or newer.
 
-```properties
-MAPS_API_KEY=...
-OPEN_WEATHER_API_KEY=...
-BACKEND_API_BASE=http://10.0.2.2:8080/api/public
-OPEN_WEATHER_API_BASE=https://api.openweathermap.org/data/2.5/weather
-```
-
-4. Start an Android emulator.
-5. Run the `app` configuration.
+1. Copy `mobile-app/gradle.properties.example` to `mobile-app/gradle.properties` and add your `MAPS_API_KEY` and `OPEN_WEATHER_API_KEY`.
+2. In Android Studio, choose **File > Open**, select the `mobile-app` folder, and wait for the Gradle sync to finish.
+3. If the **Device Manager** has no virtual device, create one with an Android 14 (API 34) image that includes Google APIs.
+4. Select the device in the toolbar and press **Run**. Android Studio starts the emulator, installs the app, and opens it.
 
 Why `10.0.2.2`:
 
@@ -344,7 +337,7 @@ Check:
 
 If you need to present the system in class or in a final demo:
 
-1. Start database, backend, web app, and Android emulator.
+1. Start the system with Docker, and run the Android app from Android Studio.
 2. Log into the web dashboard as admin.
 3. Show reserve assignment or reserve request review.
 4. Switch to a manager account and create a traveler-visible event.
