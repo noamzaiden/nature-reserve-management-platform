@@ -81,6 +81,7 @@ final class LocationController {
         };
     }
 
+    @SuppressLint("MissingPermission")
     private void requestLastKnownLocation(Host host) {
         fusedLocationClient.getLastLocation().addOnSuccessListener(location -> {
             if (location == null) {
