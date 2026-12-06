@@ -212,7 +212,7 @@ docker compose up --build
 | Service | Address |
 | --- | --- |
 | Dashboard | http://localhost:5173 |
-| API | http://localhost:8080 (the Android emulator uses `10.0.2.2:8080`) |
+| API | http://localhost:8080 |
 
 With `DEMO_DATA_ENABLED=true` (the default in `.env.example`), the first start creates sample data:
 
@@ -237,14 +237,14 @@ The Google Maps key needs the Maps JavaScript API enabled and should be restrict
 
 ### Run the Android app
 
-```bash
-cd mobile-app
-cp gradle.properties.example gradle.properties   # add MAPS_API_KEY and OPEN_WEATHER_API_KEY
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+Requires Android Studio Koala or newer. Start the system with Docker first, because the app gets its data from the API.
 
-Debug builds reach the backend at `http://10.0.2.2:8080`. Release builds only allow HTTPS and read the address from `RELEASE_BACKEND_API_BASE`.
+1. Copy `mobile-app/gradle.properties.example` to `mobile-app/gradle.properties` and add your `MAPS_API_KEY` and `OPEN_WEATHER_API_KEY`.
+2. In Android Studio, choose **File > Open**, select the `mobile-app` folder, and wait for the Gradle sync to finish.
+3. If the **Device Manager** has no virtual device, create one with an Android 14 (API 34) image that includes Google APIs.
+4. Select the device in the toolbar and press **Run**. Android Studio starts the emulator, installs the app, and opens it.
+
+The app reaches the API at `http://10.0.2.2:8080`, which is how the emulator sees `localhost` on your computer. The emulator starts in California; to see the app inside a reserve, set a location in Israel under the emulator's **Extended Controls > Location**. Release builds only allow HTTPS and read the address from `RELEASE_BACKEND_API_BASE`.
 
 ### Local development
 
@@ -318,9 +318,10 @@ Errors always use the same shape: `timestamp`, `status`, `error`, `message`, `pa
 ```bash
 cd backend && ./mvnw verify     # needs Docker for Testcontainers
 cd web-app && npm run lint && npm run build
-cd mobile-app && ./gradlew assembleDebug assembleRelease
 bash .github/scripts/smoke-test.sh   # after docker compose up, from the repository root
 ```
+
+The Android app has no automated tests. Android Studio builds it on every **Run**, and CI checks that it builds.
 
 Backend tests cover HTTP behavior (health, errors, rate limiting, ETag revalidation), feed filtering and privacy, the event workflow and its access rules, ranger management, every assignment transition and its guards, ranger accounts and token revocation, the ranger API over HTTP, notifications, traveler report tracking, POI rules, the reserve catalog, and the demo loader. The [CI workflow](.github/workflows/ci.yml) runs all of it on every pull request. It also builds both Docker images, starts the whole system from `.env.example`, and runs the [smoke test](.github/scripts/smoke-test.sh): the API is ready, the dashboard loads, and the admin can sign in through the dashboard and load the reserve catalog.
 
