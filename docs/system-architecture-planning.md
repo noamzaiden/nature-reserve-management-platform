@@ -191,8 +191,7 @@ Main concerns:
 
 Primary backend areas used:
 
-- `/api/public/reserves`
-- `/api/public/events`
+- `/api/public/feed`
 - `/api/public/reports`
 
 ### Backend

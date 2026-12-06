@@ -171,14 +171,6 @@ public class AssignmentService {
         }
     }
 
-    @Transactional
-    public void onEventDeleted(Event event) {
-        EventAssignment current = event.getCurrentAssignment();
-        if (current != null && current.getStatus() == AssignmentStatus.ACCEPTED) {
-            freeRanger(current.getRanger());
-        }
-    }
-
     // Offers nobody answered
 
     @Scheduled(fixedDelayString = "${app.assignments.expiry-check-ms:60000}", initialDelay = 30_000)

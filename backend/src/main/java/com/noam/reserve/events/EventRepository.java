@@ -28,9 +28,6 @@ public interface EventRepository extends JpaRepository<Event, Long> {
                                      @Param("closedStatus") EventStatus closedStatus,
                                      @Param("closedSince") Instant closedSince);
 
-    @EntityGraph(attributePaths = {"reserve", "currentAssignment", "currentAssignment.ranger", "media"})
-    List<Event> findByReserveIdAndPublishedToTravelersTrueAndStatusNot(Long reserveId, EventStatus status);
-
     @Override
     @EntityGraph(attributePaths = {"reserve", "currentAssignment", "currentAssignment.ranger", "media"})
     Optional<Event> findById(Long id);
