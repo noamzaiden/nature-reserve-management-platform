@@ -5,7 +5,7 @@ This document summarizes the persistence model at the table and relationship lev
 Related docs:
 
 - [Backend Block Diagram](./backend-block-diagram.md)
-- [System Architecture Planning Document](./system-architecture-planning.md)
+- [System architecture overview](../README.md#architecture)
 
 ## Database Block Diagram
 

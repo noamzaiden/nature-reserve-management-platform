@@ -5,7 +5,7 @@ This document explains the Spring Boot backend at a component level.
 Related docs:
 
 - [Database Block Diagram](./database-block-diagram.md)
-- [System Architecture Planning Document](./system-architecture-planning.md)
+- [System architecture overview](../README.md#architecture)
 
 ## Block Diagram
 
