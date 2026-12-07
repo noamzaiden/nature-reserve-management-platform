@@ -1,8 +1,6 @@
-HELP.md
+# Build output
 target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+build/
 
 ### STS ###
 .apt_generated
@@ -19,51 +17,30 @@ target/
 *.iml
 *.ipr
 
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
 ### VS Code ###
 .vscode/
 
 # Frontend
 node_modules/
 web-app/dist/
-web-app/.env
 web-app/.env.local
 
-# Local runtime artifacts
+# Logs
 *.log
-*.live.log
-.tmp-*.png
-docs/.$*.dtmp
-delivery/
 
 # Mobile app local/generated files
 mobile-app/gradle.properties
 mobile-app/local.properties
 mobile-app/.gradle/
-mobile-app/.gradle-user/
-mobile-app/.gradle-user-home/
-mobile-app/.android/
-mobile-app/icons/
 mobile-app/captures/
 mobile-app/*.apk
 mobile-app/*.aab
 mobile-app/*.jks
 mobile-app/*.keystore
 mobile-app/keystore.properties
+
+# Traveler photos uploaded when the backend runs from source
 uploads/
-.chrono-repo/
-.fresh-repo/
-.linear-repo/
-mobile-app/app/src/main/java/com/reserve/mobile/SELECT id.sql
 
 # Docker Compose secrets
 .env
