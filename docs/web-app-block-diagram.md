@@ -5,7 +5,7 @@ This document explains the React dashboard in the `web-app` module.
 Related docs:
 
 - [Backend Block Diagram](./backend-block-diagram.md)
-- [System Architecture Planning Document](./system-architecture-planning.md)
+- [System architecture overview](../README.md#architecture)
 
 ## Block Diagram
 
