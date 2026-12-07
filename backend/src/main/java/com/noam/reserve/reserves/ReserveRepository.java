@@ -12,7 +12,6 @@ public interface ReserveRepository extends JpaRepository<Reserve, Long> {
     List<Reserve> findByManagerIsNotNullOrderByNameAsc();
     Optional<Reserve> findByName(String name);
     Optional<Reserve> findByNameIgnoreCase(String name);
-    Optional<Reserve> findByOsmTypeAndOsmId(String osmType, String osmId);
     @EntityGraph(attributePaths = "manager")
     List<Reserve> findAllByOrderByNameAsc();
 }

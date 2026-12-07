@@ -12,10 +12,8 @@
   --green-600: #1c7a50;
   --green-500: #24935f;
   --green-200: #b9e5cc;
-  --green-100: #dcf2e5;
   --green-50: #effaf3;
 
-  --gray-950: #0f1713;
   --gray-900: #18221d;
   --gray-800: #27322c;
   --gray-700: #3d4943;
@@ -29,14 +27,15 @@
 
   --red-700: #b42318;
   --red-600: #d92d20;
-  --red-100: #fee4e2;
+  --red-200: #fecdca;
   --red-50: #fef3f2;
   --amber-700: #b54708;
   --amber-500: #f79009;
-  --amber-100: #fef0c7;
+  --amber-200: #fedf89;
   --amber-50: #fffaeb;
   --blue-700: #175cd3;
   --blue-500: #2e90fa;
+  --blue-200: #b2ddff;
   --blue-100: #d1e9ff;
   --blue-50: #eff8ff;
 
@@ -54,7 +53,6 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-xl: 18px;
   --shadow-sm: 0 1px 2px rgba(16, 24, 20, 0.06);
   --shadow-md: 0 4px 12px rgba(16, 24, 20, 0.08), 0 1px 3px rgba(16, 24, 20, 0.05);
   --shadow-lg: 0 18px 48px rgba(16, 24, 20, 0.18);
@@ -78,13 +76,11 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg);
 }
 
 h1,
 h2,
 h3,
-h4,
 p {
   margin: 0;
 }
@@ -138,15 +134,6 @@ textarea {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -526,12 +513,6 @@ textarea {
   padding: 0;
 }
 
-.grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
-}
-
 .grid-main-side {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
@@ -620,33 +601,24 @@ textarea {
   background: currentColor;
 }
 
-.badge-high {
+.badge-high,
+.badge-rejected {
   background: var(--red-50);
-  border-color: #fecdca;
+  border-color: var(--red-200);
   color: var(--red-700);
 }
 
-.badge-medium {
-  background: var(--amber-50);
-  border-color: #fedf89;
-  color: var(--amber-700);
-}
-
-.badge-low {
-  background: var(--blue-50);
-  border-color: #b2ddff;
-  color: var(--blue-700);
-}
-
+.badge-medium,
 .badge-open {
   background: var(--amber-50);
-  border-color: #fedf89;
+  border-color: var(--amber-200);
   color: var(--amber-700);
 }
 
+.badge-low,
 .badge-in_progress {
   background: var(--blue-50);
-  border-color: #b2ddff;
+  border-color: var(--blue-200);
   color: var(--blue-700);
 }
 
@@ -664,12 +636,6 @@ textarea {
   background: var(--green-50);
   border-color: var(--green-200);
   color: var(--green-700);
-}
-
-.badge-rejected {
-  background: var(--red-50);
-  border-color: #fecdca;
-  color: var(--red-700);
 }
 
 .badge-traveler {
@@ -739,10 +705,6 @@ textarea {
   gap: 0.85rem 1rem;
 }
 
-.form-grid .span-2 {
-  grid-column: 1 / -1;
-}
-
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -799,22 +761,24 @@ textarea {
   padding-left: 2.1rem;
 }
 
-.form-error {
+.form-error,
+.form-notice {
   padding: 0.6rem 0.8rem;
-  border: 1px solid #fecdca;
+  border: 1px solid;
   border-radius: var(--radius-md);
-  background: var(--red-50);
-  color: var(--red-700);
   font-size: 0.85rem;
 }
 
+.form-error {
+  border-color: var(--red-200);
+  background: var(--red-50);
+  color: var(--red-700);
+}
+
 .form-notice {
-  padding: 0.6rem 0.8rem;
-  border: 1px solid #fedf89;
-  border-radius: var(--radius-md);
+  border-color: var(--amber-200);
   background: var(--amber-50);
   color: var(--amber-700);
-  font-size: 0.85rem;
 }
 
 /* ==========================================================================
@@ -980,19 +944,6 @@ button.list-item:hover {
 .empty-state p {
   max-width: 380px;
   font-size: 0.88rem;
-}
-
-.skeleton {
-  border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--gray-100) 25%, var(--gray-50) 50%, var(--gray-100) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-}
-
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 
 /* ==========================================================================
@@ -1513,13 +1464,13 @@ button.list-item:hover {
 }
 
 .status-select.status-on_assignment {
-  border-color: #b2ddff;
+  border-color: var(--blue-200);
   background: var(--blue-50);
   color: var(--blue-700);
 }
 
 .status-select.status-busy {
-  border-color: #fedf89;
+  border-color: var(--amber-200);
   background: var(--amber-50);
   color: var(--amber-700);
 }
@@ -1529,7 +1480,7 @@ button.list-item:hover {
   align-items: center;
   gap: 0.3rem;
   padding: 2px 9px;
-  border: 1px solid #b2ddff;
+  border: 1px solid var(--blue-200);
   border-radius: 999px;
   background: var(--blue-50);
   color: var(--blue-700);
@@ -1543,7 +1494,7 @@ button.list-item:hover {
 }
 
 .assignment-chip.is-pending {
-  border-color: #fedf89;
+  border-color: var(--amber-200);
   background: var(--amber-50);
   color: var(--amber-700);
 }
@@ -1600,12 +1551,12 @@ button.list-item:hover {
 }
 
 .assignee-pending {
-  border-color: #fedf89;
+  border-color: var(--amber-200);
   background: var(--amber-50);
 }
 
 .assignee-accepted {
-  border-color: #b2ddff;
+  border-color: var(--blue-200);
   background: var(--blue-50);
 }
 
@@ -1620,16 +1571,6 @@ button.list-item:hover {
 
 .assignee-card .ranger-main {
   flex: 1;
-}
-
-.assign-row {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.assign-row select {
-  flex: 1;
-  min-width: 0;
 }
 
 @media (max-width: 640px) {
@@ -2010,7 +1951,9 @@ button.list-item:hover {
 }
 
 @media (max-width: 960px) {
-  .app-shell {
+  .app-shell,
+  .form-grid,
+  .auth-page {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -2046,12 +1989,6 @@ button.list-item:hover {
 
   .main {
     padding: 1.25rem 1rem 2.5rem;
-  }
-
-  .grid-2,
-  .form-grid,
-  .auth-page {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .auth-hero {

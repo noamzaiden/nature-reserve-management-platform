@@ -6,15 +6,9 @@
 
 This document explains the high-level design of the full reserve management system and provides a high-level block diagram for planning, onboarding, and design discussions.
 
-This is the system-level companion to the existing mobile-focused documents:
+Component diagram docs:
 
-- [Mobile App Planning Document](./mobile-app-planning.md)
 - [Android App Block Diagram](./android-app-block-diagram.md)
-- [MainActivity Workflow](./main-activity-workflow.md)
-- [System Architecture Block Diagram](./system_architecture_block_diagram.drawio)
-
-Additional component diagram docs:
-
 - [Database Block Diagram](./database-block-diagram.md)
 - [Backend Block Diagram](./backend-block-diagram.md)
 - [Web App Block Diagram](./web-app-block-diagram.md)
@@ -191,8 +185,7 @@ Main concerns:
 
 Primary backend areas used:
 
-- `/api/public/reserves`
-- `/api/public/events`
+- `/api/public/feed`
 - `/api/public/reports`
 
 ### Backend
@@ -240,10 +233,9 @@ Main concerns:
 
 ### 3. Traveler hazard visibility flow
 
-1. Android app loads public reserves from the backend.
-2. Android app loads published events for each reserve.
-3. Mobile app maps the JSON into local models.
-4. `MapController` renders reserve areas and public hazards on the map.
+1. Android app loads the traveler feed from the backend in one request: public reserves, published events, and places.
+2. Mobile app maps the JSON into local models.
+3. `MapController` renders reserve areas and public hazards on the map.
 
 ### 4. Traveler report submission flow
 

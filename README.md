@@ -1,6 +1,6 @@
 # Nature Reserve Management System
 
-[![CI](https://github.com/noamzaiden/nature-reserve-management-system-solo/actions/workflows/ci.yml/badge.svg)](https://github.com/noamzaiden/nature-reserve-management-system-solo/actions/workflows/ci.yml)
+[![CI](https://github.com/noamzaiden/nature-reserve-management-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/noamzaiden/nature-reserve-management-platform/actions/workflows/ci.yml)
 
 A full-stack platform for running Israeli nature reserves and keeping hikers safe. Reserve managers track hazards on a live map, send their field rangers to deal with them, and decide what the public sees. Rangers sign in to the same Android app the public uses, mark when they are available, and accept, decline, or finish the reports they are sent. Travelers get nearby alerts on their phone, even without signal, report new problems with a photo and an exact location, and see their reports get handled. An administrator assigns reserves to managers.
 
@@ -64,7 +64,7 @@ A full-stack platform for running Israeli nature reserves and keeping hikers saf
 | **Security** | JWT with secret length checks, BCrypt, per-client rate limits on sign-in, sign-up, and reports, timing-safe sign-in, reserve ownership checks in every service, public payloads without reporter or ranger details, report tracking by unguessable token, and HTTPS-only release builds. |
 | **Reliability** | One JSON error format for every failure, timestamps stored in UTC (`TIMESTAMPTZ`), request timeouts, report photos compressed and streamed in chunks, and an audit trail for every event change. |
 | **Operations** | Docker Compose for the whole stack, nginx with a same-origin API proxy and caching headers, health and readiness probes, a non-root container, Flyway migrations, and an optional demo data loader. |
-| **Quality** | Backend tests run against a throwaway PostgreSQL through Testcontainers, including HTTP tests of the ranger API. ESLint guards the dashboard. CI lints, builds, and tests the backend, web app, Android app, and both Docker images on every pull request. |
+| **Quality** | Backend tests run against a throwaway PostgreSQL through Testcontainers, including HTTP tests of the ranger API. ESLint guards the dashboard. On every pull request, CI tests and builds the backend, lints and builds the dashboard, builds the Android app, then starts the whole packaged system and checks it end to end. |
 
 ## Screenshots
 
@@ -212,7 +212,7 @@ docker compose up --build
 | Service | Address |
 | --- | --- |
 | Dashboard | http://localhost:5173 |
-| API | http://localhost:8080 (the Android emulator uses `10.0.2.2:8080`) |
+| API | http://localhost:8080 |
 
 With `DEMO_DATA_ENABLED=true` (the default in `.env.example`), the first start creates sample data:
 
@@ -237,35 +237,41 @@ The Google Maps key needs the Maps JavaScript API enabled and should be restrict
 
 ### Run the Android app
 
+Requires Android Studio Koala or newer. Start the system with Docker first, because the app gets its data from the API.
+
+1. Copy `mobile-app/gradle.properties.example` to `mobile-app/gradle.properties` and add your `MAPS_API_KEY` and `OPEN_WEATHER_API_KEY`.
+2. In Android Studio, choose **File > Open**, select the `mobile-app` folder, and wait for the Gradle sync to finish.
+3. If the **Device Manager** has no virtual device, create one with an Android 14 (API 34) image that includes Google APIs.
+4. Select the device in the toolbar and press **Run**. Android Studio starts the emulator, installs the app, and opens it.
+
+The app reaches the API at `http://10.0.2.2:8080`, which is how the emulator sees `localhost` on your computer. The emulator starts in California; to see the app inside a reserve, set a location in Israel under the emulator's **Extended Controls > Location**. Release builds only allow HTTPS and read the address from `RELEASE_BACKEND_API_BASE`.
+
+### Local development
+
+Run the API and dashboard from source, against the same database and `.env` as the Docker setup:
+
 ```bash
-cd mobile-app
-cp gradle.properties.example gradle.properties   # add MAPS_API_KEY and OPEN_WEATHER_API_KEY
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+# 1. database only, from the repository root
+docker compose up -d db
+
+# 2. API on :8080; the dev profile reads ../.env, so no settings are typed
+cd backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+
+# 3. in a second terminal: dashboard on :5173 with hot reload
+cd web-app
+cp .env.example .env.local   # then add the Google Maps key
+npm install
+npm run dev
 ```
 
-Debug builds reach the backend at `http://10.0.2.2:8080`. Release builds only allow HTTPS and read the address from `RELEASE_BACKEND_API_BASE`.
-
-### Local development without Docker for the apps
-
-```bash
-# database only
-cd backend && docker compose up -d
-
-# API on :8080 (choose an admin password of at least 12 characters)
-ADMIN_BOOTSTRAP_PASSWORD=choose-a-password DEMO_DATA_ENABLED=true ./mvnw spring-boot:run
-
-# dashboard on :5173 with hot reload
-cd ../web-app && cp .env.example .env.local && npm install && npm run dev
-```
-
-On Windows, `run-system.cmd` starts the database, API, and dashboard in separate windows.
+If the whole Docker stack is running, stop its API and dashboard first with `docker compose stop backend web`.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | local development database | PostgreSQL connection |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | the compose database on `localhost:DB_PORT`, user `reserve`, password `POSTGRES_PASSWORD` | PostgreSQL connection. Docker sets them for the API container. |
 | `JWT_SECRET` | random per start | Token signing key, at least 32 bytes. Set it so sessions survive restarts. |
 | `JWT_EXPIRATION_SECONDS` | `3600` (`28800` in Docker) | Staff session length |
 | `JWT_RANGER_EXPIRATION_SECONDS` | `1209600` (14 days) | Ranger session length in the app; revoked at once by a password reset or paused access |
@@ -312,10 +318,12 @@ Errors always use the same shape: `timestamp`, `status`, `error`, `message`, `pa
 ```bash
 cd backend && ./mvnw verify     # needs Docker for Testcontainers
 cd web-app && npm run lint && npm run build
-cd mobile-app && ./gradlew assembleDebug assembleRelease
+bash .github/scripts/smoke-test.sh   # after docker compose up, from the repository root
 ```
 
-Backend tests cover HTTP behavior (health, errors, rate limiting, ETag revalidation), feed filtering and privacy, the event workflow and its access rules, ranger management, every assignment transition and its guards, ranger accounts and token revocation, the ranger API over HTTP, notifications, traveler report tracking, POI rules, the reserve catalog, and the demo loader. The [CI workflow](.github/workflows/ci.yml) runs all of it, plus both Docker image builds, on every pull request.
+The Android app has no automated tests. Android Studio builds it on every **Run**, and CI checks that it builds.
+
+Backend tests cover HTTP behavior (health, errors, rate limiting, ETag revalidation), feed filtering and privacy, the event workflow and its access rules, ranger management, every assignment transition and its guards, ranger accounts and token revocation, the ranger API over HTTP, notifications, traveler report tracking, POI rules, the reserve catalog, and the demo loader. The [CI workflow](.github/workflows/ci.yml) runs all of it on every pull request. It also builds both Docker images, starts the whole system from `.env.example`, and runs the [smoke test](.github/scripts/smoke-test.sh): the API is ready, the dashboard loads, and the admin can sign in through the dashboard and load the reserve catalog.
 
 ## Project structure
 

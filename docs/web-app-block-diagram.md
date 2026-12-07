@@ -2,8 +2,6 @@
 
 This document explains the React dashboard in the `web-app` module.
 
-Draw.io source: [web_app_block_diagram.drawio](./web_app_block_diagram.drawio)
-
 Related docs:
 
 - [Backend Block Diagram](./backend-block-diagram.md)

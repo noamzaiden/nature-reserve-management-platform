@@ -1,6 +1,5 @@
 package com.noam.reserve.events;
 
-import com.noam.reserve.events.dto.PublicEventDto;
 import com.noam.reserve.events.dto.TravelerEventReportRequestDto;
 import com.noam.reserve.events.dto.TravelerFeedDto;
 import com.noam.reserve.events.dto.TravelerReportReceiptDto;
@@ -8,8 +7,6 @@ import com.noam.reserve.events.dto.TravelerReportStatusDto;
 import com.noam.reserve.events.dto.TravelerReportStatusRequestDto;
 import com.noam.reserve.reserves.ReservePoiService;
 import com.noam.reserve.reserves.dto.ReservePoiResponseDto;
-import com.noam.reserve.reserves.ReserveService;
-import com.noam.reserve.reserves.dto.ReserveResponseDto;
 import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -34,18 +31,15 @@ public class PublicTravelerController {
 
     private final EventService eventService;
     private final ReservePoiService reservePoiService;
-    private final ReserveService reserveService;
     private final TravelerMediaStorageService travelerMediaStorageService;
     private final TravelerFeedService travelerFeedService;
 
     public PublicTravelerController(EventService eventService,
                                     ReservePoiService reservePoiService,
-                                    ReserveService reserveService,
                                     TravelerMediaStorageService travelerMediaStorageService,
                                     TravelerFeedService travelerFeedService) {
         this.eventService = eventService;
         this.reservePoiService = reservePoiService;
-        this.reserveService = reserveService;
         this.travelerMediaStorageService = travelerMediaStorageService;
         this.travelerFeedService = travelerFeedService;
     }
@@ -56,16 +50,6 @@ public class PublicTravelerController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache())
                 .body(travelerFeedService.getFeed());
-    }
-
-    @GetMapping("/reserves")
-    public List<ReserveResponseDto> getPublicReserves() {
-        return reserveService.getPublicReserves();
-    }
-
-    @GetMapping("/events")
-    public List<PublicEventDto> getPublishedEvents(@RequestParam Long reserveId) {
-        return eventService.getPublishedForTravelers(reserveId);
     }
 
     @GetMapping("/reserves/{reserveId}/pois")

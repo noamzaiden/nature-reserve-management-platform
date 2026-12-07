@@ -5,14 +5,10 @@ This document shows the mobile app architecture at two levels:
 - a high-level structural block diagram
 - a workflow diagram that follows the main runtime path
 
-Draw.io source:
-
-- [traveler_app_block_diagram.drawio](./traveler_app_block_diagram.drawio)
-
 Related docs:
 
-- [Mobile App Architecture and Planning Document](./mobile-app-planning.md)
-- [Mobile App UML Class Diagram](./mobile-app-uml-class-diagram.md)
+- [Backend Block Diagram](./backend-block-diagram.md)
+- [System User Guide](./system-user-guide.md)
 
 ## High-Level Block Diagram
 
@@ -118,12 +114,3 @@ flowchart TB
 - The saved feed means the app still shows alerts and places without signal, which is common inside reserves.
 - Report submission triggers an immediate sync and stores the report's receipt.
 - The ranger's sync is separate from the traveler feed, so a signed-in ranger still gets the traveler view unchanged.
-
-## Why The Draw.io File Matters
-
-The Mermaid diagrams in this document are easy to read in markdown. The Draw.io file is better when you want to:
-
-- open and edit the diagram visually
-- export PNG or PDF versions
-- rearrange architecture blocks for a presentation
-- add team-specific annotations later

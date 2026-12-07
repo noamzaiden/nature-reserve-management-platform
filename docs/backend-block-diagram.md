@@ -2,8 +2,6 @@
 
 This document explains the Spring Boot backend at a component level.
 
-Draw.io source: [backend_block_diagram.drawio](./backend_block_diagram.drawio)
-
 Related docs:
 
 - [Database Block Diagram](./database-block-diagram.md)

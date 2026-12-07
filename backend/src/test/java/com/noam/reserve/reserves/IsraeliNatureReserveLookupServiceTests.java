@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class IsraeliNatureReserveLookupServiceTests {
 
@@ -14,35 +14,17 @@ class IsraeliNatureReserveLookupServiceTests {
             new IsraeliNatureReserveLookupService(new ObjectMapper(), new ClassPathResource("israeli-nature-reserves.json"));
 
     @Test
-    void resolvesKnownReserveAliasToOfficialReserve() {
-        IsraeliNatureReserveLookupService.ResolvedNatureReserve reserve = lookupService.resolveByName("Tel Dan");
+    void loadsTheWholeCatalogWithEachReserveArea() {
+        List<IsraeliNatureReserveLookupService.ResolvedNatureReserve> catalog = lookupService.getCatalog();
 
-        assertEquals("Tel Dan Nature Reserve", reserve.officialName());
-        assertEquals("Upper Galilee", reserve.region());
-        assertEquals(33.2380, reserve.area().getMinLatitude());
-        assertEquals(35.6740, reserve.area().getMaxLongitude());
-    }
+        // every reserve once, since the seeder skips names that already exist
+        assertEquals(30, catalog.size());
+        assertEquals(30, catalog.stream().map(IsraeliNatureReserveLookupService.ResolvedNatureReserve::officialName).distinct().count());
 
-    @Test
-    void rejectsUnknownReserveName() {
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> lookupService.resolveByName("Definitely Not A Real Reserve")
-        );
-
-        assertEquals("This name is not recognized as an official nature reserve in Israel", exception.getMessage());
-    }
-
-    @Test
-    void autoResolvesCloseMatchToOfficialReserve() {
-        IsraeliNatureReserveLookupService.ResolvedNatureReserve reserve = lookupService.resolveByName("ein gedi");
-
-        assertEquals("Ein Gedi Nature Reserve", reserve.officialName());
-    }
-
-    @Test
-    void returnsSuggestionsForPartialInput() {
-        assertFalse(lookupService.searchSuggestions("ged").isEmpty());
-        assertEquals("Ein Gedi Nature Reserve", lookupService.searchSuggestions("ged").get(0));
+        IsraeliNatureReserveLookupService.ResolvedNatureReserve telDan = catalog.get(0);
+        assertEquals("Tel Dan Nature Reserve", telDan.officialName());
+        assertEquals("Upper Galilee", telDan.region());
+        assertEquals(33.2380, telDan.area().getMinLatitude());
+        assertEquals(35.6740, telDan.area().getMaxLongitude());
     }
 }

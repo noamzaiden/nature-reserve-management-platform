@@ -94,26 +94,6 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
-    public List<EventResponseDto> getByReserveId(Long reserveId) {
-        validateReserveAccess(reserveId);
-        return eventRepository.findByReserveId(reserveId).stream()
-                .map(eventMapper::toDto)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<PublicEventDto> getPublishedForTravelers(Long reserveId) {
-        Reserve reserve = reserveRepository.findById(reserveId)
-                .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + reserveId));
-        if (reserve.getManager() == null) {
-            return List.of();
-        }
-        return eventRepository.findByReserveIdAndPublishedToTravelersTrueAndStatusNot(reserveId, EventStatus.CLOSED).stream()
-                .map(eventMapper::toPublicDto)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
     public List<PublicEventDto> getRecentlyResolvedForTravelers() {
         Instant since = Instant.now().minus(RESOLVED_VISIBLE_HOURS, ChronoUnit.HOURS);
         return eventRepository.findRecentlyResolvedForTravelers(EventStatus.CLOSED, since).stream()
@@ -287,13 +267,6 @@ public class EventService {
                 .toList();
     }
 
-    @Transactional
-    public void delete(Long id) {
-        Event event = findAccessibleEvent(id);
-        assignmentService.onEventDeleted(event);
-        eventRepository.delete(event);
-    }
-
     private String newTrackingToken() {
         byte[] bytes = new byte[TRACKING_TOKEN_BYTES];
         RANDOM.nextBytes(bytes);
@@ -323,12 +296,6 @@ public class EventService {
 
     private User currentUserEntity() {
         return currentUserService.getRequiredUser();
-    }
-
-    private void validateReserveAccess(Long reserveId) {
-        Reserve reserve = reserveRepository.findById(reserveId)
-                .orElseThrow(() -> new NotFoundException("Reserve not found with id: " + reserveId));
-        validateManagerOf(reserve);
     }
 
     private void validateManagerOf(Reserve reserve) {

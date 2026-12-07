@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Reserve Traveler</string>
-    <string name="map_heading">Reserve map</string>
-    <string name="map_subheading">The map follows your position and checks whether you are inside a known reserve.</string>
     <string name="status_loading_map">Loading reserve map...</string>
     <string name="status_map_unavailable">Map unavailable. Add a valid MAPS_API_KEY to gradle.properties and rebuild the app.</string>
     <string name="status_loading_reserves">Loading reserve boundaries...</string>
     <string name="status_location_permission_needed">Location permission is needed so the app can tell which reserve you are in.</string>
     <string name="status_location_waiting">Waiting for your live location...</string>
-    <string name="status_map_ready">Map ready.</string>
     <string name="status_reserve_load_failed">Can\'t reach the server. Retrying automatically.</string>
     <string name="status_report_sending">Sending your report...</string>
     <string name="status_report_sent">Report sent for review.</string>
@@ -24,8 +21,6 @@
     <string name="server_status_checking">Connection: checking...</string>
     <string name="server_status_online">Connection: working</string>
     <string name="server_status_offline">Connection: not available</string>
-    <string name="display_weather_on">Display weather on</string>
-    <string name="display_weather_off">Display weather off</string>
     <string name="weather_toggle_on">Weather toggle: on</string>
     <string name="weather_toggle_off">Weather toggle: off</string>
     <string name="weather_waiting_location">Weather: waiting for location...</string>
@@ -35,12 +30,11 @@
     <string name="weather_hourly_loading">Loading hourly weather...</string>
     <string name="weather_hourly_waiting_location">Hourly weather: waiting for location...</string>
     <string name="weather_hourly_unavailable">Hourly weather: unavailable right now</string>
-    <string name="weather_missing_key">Weather unavailable: add OPEN_WEATHER_API_KEY to .gradle-user/gradle.properties</string>
+    <string name="weather_missing_key">Weather unavailable: add OPEN_WEATHER_API_KEY to mobile-app/gradle.properties</string>
     <string name="weather_unavailable">Weather: unavailable right now</string>
     <string name="weather_ready">Weather: %1$.1f&#176;C, %2$s</string>
     <string name="my_location">Go to my location</string>
     <string name="north_up">Reset to north</string>
-    <string name="north_up_short">N&#8593;</string>
     <string name="map_layers">Change map style</string>
     <string name="layer_type_normal">Normal</string>
     <string name="layer_type_satellite">Satellite</string>
@@ -58,7 +52,6 @@
     <string name="attach_media">Gallery</string>
     <string name="capture_photo">Camera</string>
     <string name="submit_report">Send report</string>
-    <string name="event_count_default">Hazards and reserve boundaries will appear on the map.</string>
     <string name="selected_media_none">No files added</string>
     <plurals name="selected_media_count">
         <item quantity="one">%1$d file added.</item>
@@ -67,7 +60,6 @@
     <string name="inside_reserve">You are inside %1$s.</string>
     <string name="outside_reserve">You are not inside a reserve.</string>
     <string name="fire_alert_in_reserve">Fire alert in this reserve</string>
-    <string name="nearest_reserve">Nearest known reserve: %1$s.</string>
     <plurals name="hazard_count_inside">
         <item quantity="one">%1$d active alert</item>
         <item quantity="other">%1$d active alerts</item>
@@ -78,7 +70,6 @@
     </plurals>
     <string name="no_hazards_inside">No active alerts</string>
     <string name="no_hazards_total">No active alerts</string>
-    <string name="unknown_reserve">Unknown reserve</string>
     <string name="location_unavailable">Looking for your location...</string>
     <string name="report_requires_reserve">Please choose a reserve.</string>
     <string name="report_requires_description">Add a short description.</string>
@@ -86,7 +77,6 @@
     <string name="report_sent_toast">Thank you. Follow your report under Your reports on Today.</string>
     <string name="report_pick_location">Please choose the reserve and the place of the problem.</string>
     <string name="report_location_waiting">Waiting for your location...</string>
-    <string name="report_location_ready">Location: %1$.5f, %2$.5f</string>
     <string name="report_pick_map_location">Change</string>
     <string name="report_manual_location_waiting">Tap the map</string>
     <string name="report_manual_location_hint">Tap the exact place on the map.</string>
@@ -95,8 +85,6 @@
     <string name="camera_capture_failed">Could not prepare the camera photo.</string>
     <string name="camera_capture_cancelled">Photo was not saved.</string>
     <string name="camera_attachment_added">New camera photo added to the report.</string>
-    <string name="poi_marker_snippet">Reserve center</string>
-    <string name="hazard_snippet">%1$s hazard</string>
     <string-array name="report_types">
         <item>FIRE</item>
         <item>BLOCKAGE</item>
@@ -113,7 +101,6 @@
     <string name="nav_home">Today</string>
     <string name="nav_reserves">Reserves</string>
     <string name="nav_map">Map</string>
-    <string name="nav_report">Report</string>
     <string name="refresh">Refresh</string>
     <string name="directions">Directions</string>
     <string name="directions_unavailable">No app is available for directions.</string>
@@ -121,44 +108,11 @@
     <string name="home_offline_since">Offline. Showing information saved %1$s.</string>
     <string name="home_offline_no_data">Offline. Alerts will appear once the app can reach the server.</string>
     <string name="report_failed_with_reason">Could not send the report: %1$s</string>
-    <string name="home_pill_inside">You are in this reserve</string>
-    <string name="home_pill_outside">Closest reserve to you</string>
-    <string name="home_pill_no_location">We can\'t find your location</string>
-    <string name="home_pill_fire">Warning: fire reported here</string>
     <plurals name="home_pill_hazards">
         <item quantity="one">%1$d active alert</item>
         <item quantity="other">%1$d active alerts</item>
     </plurals>
-    <string name="home_title_no_location">Where are you?</string>
-    <string name="home_title_outside">Outside the reserves</string>
-    <string name="home_subtitle_waiting_location">Looking for your location. This can take a moment.</string>
-    <string name="home_subtitle_permission">Turn on location to see your reserve, nearby hazards, and the weather.</string>
-    <string name="home_subtitle_fire">Follow staff instructions. See the details below.</string>
-    <string name="home_subtitle_hazards">Please read the warnings below before you continue.</string>
-    <string name="home_subtitle_no_hazards">No warnings have been published right now.</string>
-    <string name="home_subtitle_no_reserves">No active reserves are available right now.</string>
-    <string name="home_subtitle_nearest">%1$s away. You are not inside a reserve right now.</string>
-    <string name="home_boundary_distance">The reserve edge is %1$s away.</string>
-    <string name="home_enable_location">Turn on location</string>
-    <string name="home_view_map">View map</string>
-    <string name="home_weather_empty">--</string>
     <string name="home_weather_loading">Loading weather...</string>
-    <string name="home_weather_unavailable">Weather is unavailable right now</string>
-    <string name="home_weather_no_key">Weather is not configured</string>
-    <string name="home_hazards_here">Warnings in this reserve</string>
-    <string name="home_hazards_nearby">Warnings</string>
-    <string name="home_no_hazards">There are no warnings right now.</string>
-    <string name="home_hazard_no_description">No more details were provided.</string>
-    <string name="home_places_title">Useful places</string>
-    <string name="home_places_in">Useful places nearby</string>
-    <string name="home_no_places">No places have been added here yet.</string>
-    <string name="hazard_title_fire">Fire</string>
-    <string name="hazard_title_blockage">Blocked path</string>
-    <string name="hazard_title_other">Other problem</string>
-    <string name="priority_high">Urgent</string>
-    <string name="priority_medium">Be careful</string>
-    <string name="priority_low">For your information</string>
-    <string name="emergency_button">Emergency numbers</string>
     <string name="emergency_title">Emergency services</string>
     <string name="emergency_police">Police · 100</string>
     <string name="emergency_ambulance">Ambulance (MDA) · 101</string>
@@ -169,44 +123,17 @@
     <string name="reserves_empty">No reserves match your search.</string>
     <string name="reserves_you_are_here">You are here</string>
     <string name="reserves_distance">%1$s away</string>
-    <string name="reserves_tap_to_view">Open it to see it on the map.</string>
     <string name="reserves_no_hazards">No active alerts</string>
-    <string name="legend_reserve">Reserve</string>
-    <string name="legend_you">You</string>
-    <string name="you_are_here">You are here</string>
     <string name="show_full_reserve">Show the full reserve</string>
     <string name="map_viewing_reserve">%1$s</string>
     <string name="map_focus_distance">%1$s from you</string>
     <string name="map_focus_no_location">Reserve overview</string>
-    <string name="greeting_morning">Good morning</string>
-    <string name="greeting_afternoon">Good afternoon</string>
-    <string name="greeting_evening">Good evening</string>
-    <string name="home_updating">Updating...</string>
-    <string name="home_updated_at">Updated at %1$s</string>
-    <string name="home_actions_title">What would you like to do?</string>
-    <string name="home_weather_title">Weather</string>
-    <string name="tile_map_hint">See where you are</string>
-    <string name="tile_reserves_hint">Find a reserve</string>
-    <string name="tile_report_hint">Tell us what you saw</string>
-    <string name="tile_emergency">Emergency</string>
-    <string name="tile_emergency_hint">Call for help</string>
-    <string name="row_show_on_map">On map</string>
-    <string name="show_all_count">Show all (%1$d)</string>
-    <string name="show_less">Show less</string>
-    <string name="map_action_me">Me</string>
-    <string name="map_action_full">Full view</string>
-    <string name="map_action_options">Options</string>
     <string name="drawer_more_section">More</string>
     <string name="drawer_map_style">Map style</string>
     <string name="drawer_weather">Weather on map</string>
     <string name="report_location_current">Your current location\n%1$.5f, %2$.5f</string>
     <string name="report_location_chosen">Selected on the map\n%1$.5f, %2$.5f</string>
-    <string name="report_step_type">1. What is the problem?</string>
-    <string name="report_step_where">2. Where is it?</string>
-    <string name="report_step_details">3. What happened?</string>
-    <string name="report_step_media">4. Add a photo (optional)</string>
     <string name="report_reserve_label">Reserve</string>
-    <string name="report_type_other_short">Other</string>
     <string name="nav_alerts">Alerts</string>
     <string name="type_fire">Fire</string>
     <string name="type_blockage">Blocked trail</string>
@@ -260,7 +187,6 @@
     <string name="metric_passed">has passed</string>
     <string name="metric_nearest">nearest %1$s</string>
     <string name="metric_clear">all clear</string>
-    <string name="metric_feels">feels %1$d°</string>
     <string name="tip_fire">Follow staff instructions and keep away from the marked area.</string>
     <string name="tip_after_sunset">It is getting dark. Stay on marked trails and head back.</string>
     <string name="tip_before_sunset">Sunset is in %1$s. Plan your way back.</string>
@@ -288,7 +214,6 @@
     <string name="detail_show_map">Show on map</string>
     <string name="map_filter_all">Everything</string>
     <string name="map_filter_alerts">Alerts</string>
-    <string name="map_settings">Settings</string>
     <string name="map_pick_title">Tap the exact location</string>
     <string name="cancel">Cancel</string>
     <string name="report_step_what">What did you see?</string>

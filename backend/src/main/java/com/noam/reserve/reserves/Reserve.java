@@ -25,12 +25,6 @@ public class Reserve {
     @Column(name = "display_name")
     private String displayName;
 
-    @Column(name = "osm_type")
-    private String osmType;
-
-    @Column(name = "osm_id")
-    private String osmId;
-
     @Column(name = "center_latitude")
     private Double centerLatitude;
 
@@ -90,22 +84,6 @@ public class Reserve {
         this.displayName = displayName;
     }
 
-    public String getOsmType() {
-        return osmType;
-    }
-
-    public void setOsmType(String osmType) {
-        this.osmType = osmType;
-    }
-
-    public String getOsmId() {
-        return osmId;
-    }
-
-    public void setOsmId(String osmId) {
-        this.osmId = osmId;
-    }
-
     public Double getCenterLatitude() {
         return centerLatitude;
     }
@@ -152,8 +130,6 @@ public class Reserve {
                 "id=" + id +
                 ", name='" + name + '\'' +
                 ", region='" + region + '\'' +
-                ", osmType='" + osmType + '\'' +
-                ", osmId='" + osmId + '\'' +
                 ", createdAt=" + createdAt +
                 '}';
     }

@@ -97,7 +97,7 @@ export default function GoogleReserveMap({ center, zoom, fitBounds, restrictToBo
   const onMapClickRef = useRef(onMapClick)
   const markersRef = useRef(markers)
   const [maps, setMaps] = useState(null)
-  const [error, setError] = useState(API_KEY ? '' : 'Add VITE_GOOGLE_MAPS_API_KEY to web-app/.env.local to show the map.')
+  const [error, setError] = useState(API_KEY ? '' : 'Set GOOGLE_MAPS_API_KEY in .env and rebuild to show the map (VITE_GOOGLE_MAPS_API_KEY in web-app/.env.local when running from source).')
 
   onMapClickRef.current = onMapClick
   markersRef.current = markers

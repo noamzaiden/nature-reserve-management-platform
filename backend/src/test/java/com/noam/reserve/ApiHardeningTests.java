@@ -38,7 +38,7 @@ class ApiHardeningTests extends AbstractHttpTest {
 
     @Test
     void invalidParametersReturnJsonError() throws Exception {
-        HttpResponse<String> response = get("/api/public/events?reserveId=not-a-number");
+        HttpResponse<String> response = get("/api/public/reserves/not-a-number/pois");
 
         assertEquals(400, response.statusCode());
         assertTrue(response.body().contains("Invalid value 'not-a-number' for parameter 'reserveId'"));

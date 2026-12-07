@@ -2,8 +2,6 @@
 
 This document summarizes the persistence model at the table and relationship level.
 
-Draw.io source: [database_block_diagram.drawio](./database_block_diagram.drawio)
-
 Related docs:
 
 - [Backend Block Diagram](./backend-block-diagram.md)

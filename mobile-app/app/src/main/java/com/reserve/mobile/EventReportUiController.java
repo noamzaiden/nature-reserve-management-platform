@@ -12,25 +12,14 @@ import com.google.android.material.button.MaterialButton;
 
 final class EventReportUiController {
 
-    private boolean reportPanelVisible;
     private boolean selectingManualLocation;
     private LatLng manualReportLatLng;
     private Marker manualReportMarker;
 
     void setReportPanelVisible(boolean visible, View reportPanel, View bottomSpacer, MaterialButton reportToggleButton) {
-        reportPanelVisible = visible;
         reportPanel.setVisibility(visible ? View.VISIBLE : View.GONE);
         bottomSpacer.setVisibility(visible ? View.GONE : View.VISIBLE);
         reportToggleButton.setText(visible ? R.string.hide_report_button : R.string.report_event_button);
-    }
-
-    boolean toggleReportPanel(View reportPanel, View bottomSpacer, MaterialButton reportToggleButton) {
-        setReportPanelVisible(!reportPanelVisible, reportPanel, bottomSpacer, reportToggleButton);
-        return reportPanelVisible;
-    }
-
-    boolean isReportPanelVisible() {
-        return reportPanelVisible;
     }
 
     void startManualLocationSelection(MaterialButton manualLocationButton) {
